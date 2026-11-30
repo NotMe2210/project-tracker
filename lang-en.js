@@ -1589,4 +1589,6 @@ I18N.en = {
   ", nächste am {date}": ", next on {date}",
   "Neu": "New",
   "Stoppuhr": "Stopwatch",
+  "Ziehen zum Verschieben": "Drag to reorder",
+  "Unterpunkt verschieben": "Move subtask",
 };

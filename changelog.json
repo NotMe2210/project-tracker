@@ -2,6 +2,16 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.11.30-1",
+      "date": "2026-11-30",
+      "de": [
+        "☑ Unterpunkte einer Aufgabe lassen sich jetzt per Ziehen am Griff ⠿ umsortieren – direkt in der Aufgabenliste (am Handy bei ausgewählter Aufgabe) und im Bearbeiten-Fenster; mit der Tastatur geht es über die Pfeiltasten"
+      ],
+      "en": [
+        "☑ Subtasks can now be reordered by dragging the ⠿ handle – right in the task list (on phones when the task is selected) and in the edit dialog; with the keyboard use the arrow keys"
+      ]
+    },
+    {
       "version": "2026.11.22-28",
       "date": "2026-11-22",
       "de": [
