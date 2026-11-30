@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.11.22-28';
+const APP_VERSION = '2026.11.30-1';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -1962,8 +1962,9 @@ function taskItem(t, { showProject = false } = {}) {
         ${docChips(data.docs.filter((d) => d.taskId === t.id))}
       </div>
       ${taskBar(t)}
-      ${subs.length ? `<ul class="subtasks">${subs.map((st) => `
-        <li class="${st.done ? 'done' : ''}">
+      ${subs.length ? `<ul class="subtasks" data-task="${t.id}">${subs.map((st) => `
+        <li class="${st.done ? 'done' : ''}" data-sub="${st.id}">
+          ${subs.length > 1 && !t.done ? subGrip() : ''}
           <button class="check small ${st.done ? 'done' : ''}" data-action="toggleSubtask" data-id="${t.id}" data-sub="${st.id}" title="${st.done ? tr('Wieder öffnen') : tr('Erledigt')}">${st.done ? '✓' : ''}</button>
           <span>${esc(st.title)}</span>
         </li>`).join('')}</ul>` : ''}
@@ -2998,11 +2999,73 @@ const fieldIsRow = (f) => !f.list && ['select', 'date', 'number', 'decimal', 'du
 
 function subtaskRowHTML(st = {}) {
   return `<div class="subtask-row" data-id="${esc(st.id || '')}">
+    ${subGrip()}
     <input type="checkbox" ${st.done ? 'checked' : ''} aria-label="${tr('Erledigt')}">
     <textarea class="autogrow single sub-title" rows="1" placeholder="${tr('Unterpunkt')}">${esc(st.title || '')}</textarea>
     <button type="button" class="btn ghost icon danger" data-sub-del title="${tr('Entfernen')}" aria-label="${tr('Unterpunkt entfernen')}">✕</button>
   </div>`;
 }
+
+/** Griff zum Verschieben eines Unterpunkts (Ziehen mit Maus/Finger, oder Pfeiltasten). */
+const subGrip = () => `<button type="button" class="sub-grip" title="${tr('Ziehen zum Verschieben')}" aria-label="${tr('Unterpunkt verschieben')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button>`;
+
+/* Unterpunkte durch Ziehen am Griff umsortieren – in der Aufgabenliste und im Bearbeiten-Fenster */
+let subDrag = null;
+function subOrderDone(list, before) {
+  const after = [...list.children];
+  if (after.every((x, i) => x === before[i])) return;
+  if (!list.matches('ul.subtasks')) return; // Bearbeiten-Fenster: Reihenfolge wird beim Speichern übernommen
+  const t = data.tasks.find((x) => x.id === list.dataset.task);
+  if (!t) return;
+  const pos = new Map(after.map((li, i) => [li.dataset.sub, i]));
+  t.subtasks.sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
+  commit();
+}
+document.addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest('.sub-grip');
+  if (!grip || e.button > 0) return;
+  e.preventDefault();
+  const item = grip.parentElement, list = item.parentElement;
+  try { grip.setPointerCapture(e.pointerId); } catch {}
+  item.classList.add('sub-dragging');
+  list.classList.add('sub-sorting');
+  subDrag = { item, list, id: e.pointerId, before: [...list.children], off: e.clientY - (item.getBoundingClientRect().top + item.offsetHeight / 2) };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!subDrag || e.pointerId !== subDrag.id) return;
+  e.preventDefault();
+  const { item, list, off } = subDrag;
+  const y = e.clientY - off; // Mitte des gezogenen Unterpunkts
+  const next = [...list.children].find((x) => x !== item && y < x.getBoundingClientRect().top + x.offsetHeight / 2) || null;
+  if (item.nextElementSibling !== next) list.insertBefore(item, next);
+  item.style.transform = '';
+  const r = item.getBoundingClientRect();
+  item.style.transform = `translateY(${y - (r.top + r.height / 2)}px)`;
+});
+function subDragEnd(e) {
+  if (!subDrag || e.pointerId !== subDrag.id) return;
+  const { item, list, before } = subDrag;
+  subDrag = null;
+  item.style.transform = '';
+  item.classList.remove('sub-dragging');
+  list.classList.remove('sub-sorting');
+  subOrderDone(list, before);
+}
+document.addEventListener('pointerup', subDragEnd);
+document.addEventListener('pointercancel', subDragEnd);
+document.addEventListener('keydown', (e) => {
+  const grip = e.target.closest?.('.sub-grip');
+  if (!grip || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  const item = grip.parentElement, list = item.parentElement, before = [...list.children];
+  if (e.key === 'ArrowUp' && item.previousElementSibling) list.insertBefore(item, item.previousElementSibling);
+  else if (e.key === 'ArrowDown' && item.nextElementSibling) list.insertBefore(item.nextElementSibling, item);
+  else return;
+  subOrderDone(list, before);
+  const id = item.dataset.sub;
+  if (id) $(`ul.subtasks [data-sub="${id}"] .sub-grip`)?.focus(); // nach dem Neuzeichnen wieder fokussieren
+  else grip.focus();
+});
 
 /** Textfeld an seinen Inhalt anpassen. */
 function autoGrow(el) {
