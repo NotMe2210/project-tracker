@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-12';
+const APP_VERSION = '2026.12.5-14';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -1201,7 +1201,21 @@ const POP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M
 /** Fenstertitel ohne laufenden Timer: im Kachel-Fenster der Name der Kachel */
 function baseTitle() { const r = parseRoute(); return r.view === 'kachel' ? `${tileLabel(r.id)} – Protrac` : BRAND; }
 const tileLabel = (id) => DASH_DEFS.find((d) => d.id === id)?.label || 'Protrac';
+/** Schlanke Fassung für das Kachel-Fenster: nur Kästchen und Aufgabentitel */
+function slimTaskListHTML(tasks) {
+  if (!tasks.length) return `<div class="slim-empty small muted">${tr('Keine offenen Aufgaben.')}</div>`;
+  return `<ul class="slim-tasks">${tasks.map((t) => {
+    const p = getProject(t.projectId);
+    return `<li style="--pc:${esc(p?.color || 'var(--primary)')}" title="${esc(p?.name || '')}">
+      <button class="check" data-action="toggleTask" data-id="${t.id}" aria-label="${tr('Erledigt')}: ${esc(t.title)}"></button>
+      <span class="slim-title">${esc(t.title)}</span></li>`;
+  }).join('')}</ul>`;
+}
 function tileWindowHTML(id) {
+  if (id === 'nextSteps' && data.projects.length) {
+    const { list, more } = nextStepsTasks(dashboardContext());
+    return `<div class="tile-win tile-slim" data-wid="nextSteps">${slimTaskListHTML([...list, ...more])}</div>`;
+  }
   const known = DASH_DEFS.some((d) => d.id === id);
   const html = known && data.projects.length ? renderWidget(id, dashboardContext(), dashboardConfig()) : '';
   return `<div class="tile-win" data-wid="${esc(id || '')}">${html
@@ -1520,6 +1534,14 @@ function dashboardContext() {
 const card = (title, body, extraHead = '') => `<section class="card">
   <div class="card-head"><h2>${title}</h2>${extraHead}</div>${body}</section>`;
 
+function nextStepsTasks(c) {
+  const list = c.active.map((p) => c.stats.get(p.id).next).filter(Boolean)
+    .sort((a, b) => (PRIO_ORDER[a.priority] ?? 1) - (PRIO_ORDER[b.priority] ?? 1));
+  const activeIds = new Set(c.active.map((p) => p.id));
+  const more = sortTasks(c.openTasks.filter((t) => activeIds.has(t.projectId) && !list.includes(t)));
+  return { list, more };
+}
+
 function renderWidget(id, c, cfg) {
   if (id.startsWith('stat:')) {
     const html = statTile(id.slice(5), c);
@@ -1581,10 +1603,7 @@ function renderWidget(id, c, cfg) {
 
     case 'nextSteps': {
       // Oben der nächste Schritt jedes aktiven Projekts, darunter alle weiteren offenen Aufgaben (scrollbar)
-      const list = c.active.map((p) => c.stats.get(p.id).next).filter(Boolean)
-        .sort((a, b) => (PRIO_ORDER[a.priority] ?? 1) - (PRIO_ORDER[b.priority] ?? 1));
-      const activeIds = new Set(c.active.map((p) => p.id));
-      const more = sortTasks(c.openTasks.filter((t) => activeIds.has(t.projectId) && !list.includes(t)));
+      const { list, more } = nextStepsTasks(c);
       return card(tr('👉 Nächste Schritte'), list.length ? `<div class="scroll-list">
           <ul class="list">${list.map((t) => taskItem(t, { showProject: true })).join('')}</ul>
           ${more.length ? `<div class="list-divider small muted">${tr('Weitere offene Aufgaben ({n})', { n: more.length })}</div>
@@ -2321,7 +2340,7 @@ function renderProject(id, tab) {
           <h1 style="margin:0">${esc(p.name)}</h1>
         </div>
         <div class="btn-row" style="margin-top:8px">
-          <select class="inline-select" data-change="setStatus" data-id="${p.id}" aria-label="${tr('Status')}">
+          <select class="inline-select status-select ${p.status}" data-change="setStatus" data-id="${p.id}" aria-label="${tr('Status')}">
             ${STATUS.map((st) => `<option value="${st.value}" ${st.value === p.status ? 'selected' : ''}>${st.label}</option>`).join('')}
           </select>
           ${p.category ? `<span class="badge">${esc(p.category)}</span>` : ''}
@@ -3290,6 +3309,7 @@ function fieldHTML(f) {
   // Freitext wächst beim Tippen nach unten mit (statt seitlich zu scrollen)
   if (f.type === 'textarea') input = `<textarea id="${id}" name="${f.name}" class="autogrow" rows="3" ${req} placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea>`;
   else if ((!f.type || f.type === 'text') && !f.list) input = `<textarea id="${id}" name="${f.name}" class="autogrow single" rows="1" ${req} placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea>`;
+  else if (f.type === 'duration') input = durationFieldHTML(id, f, v);
   else if (f.type === 'select') input = `<select id="${id}" name="${f.name}" ${req}>${f.options.map((o) => `<option value="${esc(o.value)}" ${String(o.value) === String(v) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`;
   else {
     const type = { decimal: 'text', duration: 'text' }[f.type] || f.type || 'text';
@@ -3303,6 +3323,99 @@ function fieldHTML(f) {
   const kind = fieldIsRow(f) ? 'fi' : 'ff';
   return `<label class="${kind}" for="${id}"><span class="flabel">${esc(f.label)}${f.required ? ' *' : ''}</span>${input}${hint}</label>${chips}`;
 }
+
+/* ---- Dauer per Rad (wie Timer/Wecker unter iOS): Stunden und Minuten getrennt drehen ---- */
+const WHEEL_ROW = 36; // Höhe einer Zeile im Rad (px)
+function durationFieldHTML(id, f, v) {
+  const min = parseDuration(v) || 0;
+  return `<span class="dur" data-dur data-max-h="${f.maxHours || 24}">
+    <input type="hidden" name="${f.name}" value="${min ? fmtHM(min) : ''}">
+    <button type="button" class="dur-btn ${min ? '' : 'empty'}" id="${id}" aria-expanded="false">${min ? esc(fmtDuration(min)) : esc(tr('Dauer wählen'))}</button>
+  </span>`;
+}
+function wheelHTML(unit, max, val, label) {
+  const items = Array.from({ length: max + 1 }, (_, i) => `<div class="wheel-item" data-v="${i}">${i}</div>`).join('');
+  return `<div class="wheel-col"><div class="wheel" data-unit="${unit}" tabindex="0" role="spinbutton" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${val}">
+    <div class="wheel-pad"></div>${items}<div class="wheel-pad"></div></div><span class="wheel-unit">${esc(label)}</span></div>`;
+}
+function openDurationWheel(btn) {
+  const wrap = btn.closest('[data-dur]'), host = btn.closest('label') || wrap;
+  const open = host.nextElementSibling?.classList.contains('dur-panel');
+  document.querySelectorAll('.dur-panel').forEach((p) => { p.previousElementSibling?.querySelector('.dur-btn')?.setAttribute('aria-expanded', 'false'); p.remove(); });
+  if (open) return;
+  const min = parseDuration(wrap.querySelector('input').value) || 0;
+  const maxH = +wrap.dataset.maxH || 24;
+  const h = Math.min(maxH, Math.floor(min / 60)), m = min % 60;
+  const quick = [15, 30, 45, 60, 90, 120];
+  host.insertAdjacentHTML('afterend', `<div class="dur-panel">
+    <div class="wheels">${wheelHTML('h', maxH, h, tr('Std.'))}${wheelHTML('m', 59, m, tr('Min.'))}<div class="wheel-band" aria-hidden="true"></div></div>
+    <div class="dur-quick">${quick.map((q) => `<button type="button" class="chip" data-dur-quick="${q}">${esc(fmtDuration(q))}</button>`).join('')}</div>
+  </div>`);
+  btn.setAttribute('aria-expanded', 'true');
+  const panel = host.nextElementSibling;
+  panel.querySelectorAll('.wheel').forEach((w) => { w.scrollTop = +w.getAttribute('aria-valuenow') * WHEEL_ROW; shadeWheel(w); });
+  panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function shadeWheel(w) {
+  const pos = w.scrollTop / WHEEL_ROW;
+  for (const it of w.querySelectorAll('.wheel-item')) {
+    const d = Math.abs(+it.dataset.v - pos);
+    if (d > 3) { if (it.style.opacity !== '0.15') { it.style.opacity = '0.15'; it.style.transform = ''; } continue; }
+    it.style.opacity = String(Math.max(0.15, 1 - d * 0.32));
+    it.style.transform = `rotateX(${Math.max(-60, Math.min(60, (+it.dataset.v - pos) * -22))}deg) scale(${1 - Math.min(d, 3) * 0.05})`;
+  }
+}
+function wheelCommit(panel) {
+  if (!panel?.isConnected) return; // Rad schon geschlossen
+  const host = panel.previousElementSibling;
+  const wrap = host.querySelector('[data-dur]') || host;
+  const get = (u) => {
+    const w = panel.querySelector(`.wheel[data-unit="${u}"]`);
+    let v = Math.max(0, Math.min(+w.getAttribute('aria-valuemax'), Math.round(w.scrollTop / WHEEL_ROW)));
+    if (w.dataset.target !== undefined) { if (v === +w.dataset.target) delete w.dataset.target; else v = +w.dataset.target; }
+    w.setAttribute('aria-valuenow', v);
+    return v;
+  };
+  const min = get('h') * 60 + get('m');
+  wrap.querySelector('input').value = min ? fmtHM(min) : '';
+  const btn = wrap.querySelector('.dur-btn');
+  btn.textContent = min ? fmtDuration(min) : tr('Dauer wählen');
+  btn.classList.toggle('empty', !min);
+}
+function setWheel(w, v, smooth = true) {
+  w.dataset.target = v; // Zielwert gilt, bis die (sanfte) Bewegung dort angekommen ist
+  w.setAttribute('aria-valuenow', v);
+  w.scrollTo({ top: v * WHEEL_ROW, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.dur-btn');
+  if (btn) { e.preventDefault(); openDurationWheel(btn); return; }
+  const item = e.target.closest('.wheel-item');
+  if (item) { setWheel(item.parentElement, +item.dataset.v); wheelCommit(item.closest('.dur-panel')); return; }
+  const q = e.target.closest('[data-dur-quick]');
+  if (q) {
+    const panel = q.closest('.dur-panel'), v = +q.dataset.durQuick;
+    setWheel(panel.querySelector('.wheel[data-unit="h"]'), Math.floor(v / 60));
+    setWheel(panel.querySelector('.wheel[data-unit="m"]'), v % 60);
+    wheelCommit(panel);
+  }
+});
+document.addEventListener('scroll', (e) => {
+  const w = e.target;
+  if (!(w instanceof Element) || !w.classList.contains('wheel')) return;
+  if (!w._raf) w._raf = requestAnimationFrame(() => { w._raf = 0; shadeWheel(w); });
+  clearTimeout(w._t);
+  w._t = setTimeout(() => wheelCommit(w.closest('.dur-panel')), 90);
+}, true);
+['pointerdown', 'wheel', 'touchstart'].forEach((t) => document.addEventListener(t, (e) => { const w = e.target.closest?.('.wheel'); if (w && !e.target.closest('.wheel-item[data-v]') ) delete w.dataset.target; }, { passive: true, capture: true }));
+document.addEventListener('keydown', (e) => {
+  const w = e.target.closest?.('.wheel');
+  if (!w || !['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+  const cur = Math.round(w.scrollTop / WHEEL_ROW), max = +w.getAttribute('aria-valuemax');
+  const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5, Home: -max, End: max }[e.key];
+  setWheel(w, Math.max(0, Math.min(max, cur + step)), false);
+});
 
 const fieldIsRow = (f) => !f.list && ['select', 'date', 'number', 'decimal', 'duration', 'color'].includes(f.type);
 
@@ -3796,8 +3909,12 @@ const actions = {
   async popTile({ id }) {
     const item = document.querySelector(`.w-item[data-wid="${CSS.escape(id)}"]`);
     const r = item?.getBoundingClientRect();
-    const w = Math.round(Math.min(560, Math.max(320, r?.width || 380)));
-    const h = Math.round(Math.min(720, Math.max(260, (r?.height || 420) + 24)));
+    let w = Math.round(Math.min(560, Math.max(320, r?.width || 380)));
+    let h = Math.round(Math.min(720, Math.max(260, (r?.height || 420) + 24)));
+    if (id === 'nextSteps') { // schlanke Liste: schmal und so hoch wie nötig
+      const { list, more } = nextStepsTasks(dashboardContext());
+      w = 320; h = Math.min(640, Math.max(140, 24 + (list.length + more.length) * 40));
+    }
     if ('documentPictureInPicture' in window) {
       try { await openTilePip(id, w, h); return; } catch (e) { /* nicht erlaubt → normales Fenster */ }
     }
@@ -4216,8 +4333,8 @@ function taskForm(t) {
   if (data.people.length || data.teams.length) fields.push(assigneeField(pid, t.assignees));
   fields.push({ name: 'repeat', label: tr('Wiederholen'), type: 'select', half: true, value: t.repeat || '',
     options: REPEATS.map((r) => ({ value: r.value, label: r.label })), hint: tr('Beim Abhaken entsteht die nächste Aufgabe') });
-  fields.push({ name: 'estimate', label: tr('Geschätzter Aufwand'), type: 'duration', half: true, placeholder: '2:00',
-    value: t.estimate ? fmtHM(t.estimate) : '', hint: t.id && taskMinutes(t.id) ? tr('Bisher gebucht: {d}', { d: fmtDuration(taskMinutes(t.id)) }) : tr('Arbeitszeit, z. B. 2:00 oder 90 min – wird mit der gebuchten Zeit verglichen') });
+  fields.push({ name: 'estimate', label: tr('Geschätzter Aufwand'), type: 'duration', half: true, placeholder: '2:00', maxHours: 99,
+    value: t.estimate ? fmtHM(t.estimate) : '', hint: t.id && taskMinutes(t.id) ? tr('Bisher gebucht: {d}', { d: fmtDuration(taskMinutes(t.id)) }) : tr('Arbeitszeit – wird mit der gebuchten Zeit verglichen') });
   // Planung (optional): Dauer, frühester Start, Vorgänger → Zeitplan & kritischer Pfad
   fields.push({ name: 'duration', label: tr('Dauer (Arbeitstage)'), type: 'number', value: t.duration, placeholder: '1', half: true,
     hint: tr('Für Zeitplan & kritischen Pfad – leer = 1 Tag') });
@@ -4294,7 +4411,7 @@ function timeForm(e, { fromTimer = false } = {}) {
     fields: [
       { name: 'projectId', label: tr('Projekt'), type: 'select', options: opts, value: e.projectId },
       { name: 'date', label: tr('Datum'), type: 'date', value: e.date || todayISO(), required: true, half: true },
-      { name: 'minutes', label: tr('Dauer'), type: 'duration', required: true, value: e.minutes ? `${Math.floor(e.minutes / 60)}:${pad(e.minutes % 60)}` : '', placeholder: '1:30', hint: tr('z. B. 1:30, 1,5 oder 45 min'), half: true },
+      { name: 'minutes', label: tr('Dauer'), type: 'duration', required: true, value: e.minutes ? `${Math.floor(e.minutes / 60)}:${pad(e.minutes % 60)}` : '', half: true },
       { name: 'taskId', label: tr('Aufgabe'), type: 'select', options: timeTaskOptions(e.projectId || opts[0].value, e.taskId), value: e.taskId || '' },
       { name: 'title', label: tr('Titel'), value: e.autoTitle ? '' : e.title,
         placeholder: autoTimeTitle(e.date || todayISO()), hint: tr('Leer lassen = Wochentag und Datum werden als Titel verwendet.') },

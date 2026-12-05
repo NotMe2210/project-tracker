@@ -2,6 +2,34 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-14",
+      "date": "2026-12-05",
+      "de": [
+        "🪟 „Nächste Schritte“ als Fenster: nur noch Kästchen und Aufgabentitel (mit dünnem Rand in der Projektfarbe) – schmal und übersichtlich",
+        "🚀 Glas-Stil: deutlich flüssigeres Scrollen in Edge und Chrome – der Weichzeichner wird nur noch dort berechnet, wo Inhalt darunter durchscrollt; das Aussehen bleibt gleich",
+        "📐 Aufgaben im Projekt: Umschalter Liste/Board, CSV und „+“ haben dieselbe Höhe"
+      ],
+      "en": [
+        "🪟 “Next steps” as a window: just checkboxes and task titles (with a thin edge in the project colour) – narrow and clear",
+        "🚀 Glass style: much smoother scrolling in Edge and Chrome – the blur is only computed where content scrolls underneath; the look stays the same",
+        "📐 Tasks in a project: the List/Board switch, CSV and “+” now have the same height"
+      ]
+    },
+    {
+      "version": "2026.12.5-13",
+      "date": "2026-12-05",
+      "de": [
+        "⏱️ Dauer per Rad: Zeiten und geschätzter Aufwand werden wie beim iOS-Timer mit zwei Rädern für Stunden und Minuten eingestellt – dazu Schnellwahl für 15 Min bis 2 Std",
+        "🏷️ Projektstatus („Aktiv“ usw.) im Projektkopf als Pille in der Farbe des Status, passend zum Pillen- und Glas-Design",
+        "📱 iPhone-App (Glas): Keine andersfarbige Linie mehr zwischen Statusleiste und Kopfleiste – die Fläche dahinter hat jetzt durchgehend dieselbe Farbe"
+      ],
+      "en": [
+        "⏱️ Duration wheel: times and estimated effort are set with two wheels for hours and minutes, like the iOS timer – plus quick picks from 15 min to 2 h",
+        "🏷️ Project status (“Active” etc.) in the project header is now a pill in the status colour, matching the pill and glass design",
+        "📱 iPhone app (glass): no more differently coloured line between the status bar and the header – the area behind is now one continuous colour"
+      ]
+    },
+    {
       "version": "2026.12.5-12",
       "date": "2026-12-05",
       "de": [

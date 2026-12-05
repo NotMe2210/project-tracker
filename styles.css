@@ -283,6 +283,19 @@ details.done-list summary { cursor: pointer; color: var(--muted); padding: 8px 0
 .project-title { display: flex; align-items: center; gap: 10px; }
 .project-title .dot-color { width: 16px; height: 16px; }
 .inline-select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+/* Projektstatus als Pille in der Farbe des Status (wie die Status-Abzeichen), mit kleinem Pfeil */
+.inline-select.status-select, html.style-glass .inline-select.status-select, .page-head .inline-select.status-select {
+  -webkit-appearance: none; appearance: none; cursor: pointer; width: auto; min-height: 0; field-sizing: content; /* so breit wie der gewählte Status */
+  padding: 4px 26px 4px 12px; border-radius: 999px; border: 1px solid transparent; font-size: .85rem; font-weight: 600;
+  background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 10px center / 10px 6px;
+  color: var(--muted); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.inline-select.status-select.aktiv, html.style-glass .inline-select.status-select.aktiv { background-color: var(--good-soft); color: var(--good); }
+.inline-select.status-select.pausiert, html.style-glass .inline-select.status-select.pausiert { background-color: var(--warn-soft); color: var(--warn); }
+.inline-select.status-select.abgeschlossen, html.style-glass .inline-select.status-select.abgeschlossen { background-color: var(--primary-soft); color: var(--primary); }
+html.style-glass .inline-select.status-select { border-color: var(--lg-edge-dim); box-shadow: inset 0 1px 0 var(--lg-edge, transparent); }
+.inline-select.status-select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.inline-select.status-select option { color: var(--text); background: var(--surface); }
 
 /* Tables */
 .table-wrap { overflow-x: auto; }
@@ -2106,9 +2119,12 @@ html.ios-app { --ios-edge: 6px; background-color: var(--top-col, var(--bg)); }
     height: calc(env(safe-area-inset-top) + var(--ios-edge)); background-color: var(--top-col);
   }
   html.ios-app #top-edge::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12px; pointer-events: none; background: linear-gradient(var(--top-col), transparent); }
-  /* Glas: dieselbe Hintergrund-Ebene wie die Seite, damit die Fläche nahtlos in den Streifen bis zur Kapsel-Unterkante übergeht */
-  html.ios-app.style-glass #top-edge { background: var(--lg-full); background-repeat: no-repeat; background-position: 0 0; background-size: 100% 100vh; background-size: 100% 100lvh; background-color: var(--top-col); } /* Farbe, die iOS hinter die Statusleiste legt */
-  html.ios-app.style-glass #top-edge::after { display: none; }
+  /* Glas: EINE durchgehende Fläche in genau der Farbe, die iOS hinter die Statusleiste legt (--top-col),
+     bis zur Unterkante der Kapsel – so entsteht keine andersfarbige Linie zwischen Statusleiste und Streifen.
+     Darunter läuft sie weich in den Seitenhintergrund aus. */
+  html.ios-app.style-glass #top-edge { height: var(--topbar-bottom, 64px); }
+  html.ios-app.style-glass #top-edge::after { height: 10px; }
+  html.ios-app.style-glass body::before { display: none; }
 }
 
 /* ==== Kachel als eigenes Fenster ==== */
@@ -2133,4 +2149,72 @@ html.tile-mode #top-edge { display: none; }
 .tile-win { display: flex; flex-direction: column; min-height: calc(100vh - 20px); }
 .tile-win > .card, .tile-win > .banner, .tile-win > .callout, .tile-win > .stats { flex: 1; margin: 0; }
 .tile-win .scroll-list { max-height: none; }
-html.tile-pip body { margin: 0; padding: 10px; }
+html.tile-pip body { margin: 0; padding: 10px !important; }
+
+/* ==== Dauer per Rad ==== */
+.dur { display: block; }
+.dur-btn {
+  display: block; width: 100%; text-align: left; font: inherit; cursor: pointer; padding: 8px 10px; min-height: 40px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text);
+}
+.dur-btn.empty { color: var(--muted); }
+.dur-btn[aria-expanded="true"] { outline: 2px solid var(--primary); outline-offset: -1px; }
+html.style-glass .dur-btn { background-color: var(--lg-glass); border-color: var(--lg-edge-dim); border-radius: 999px; padding-inline: 14px; }
+.dur-panel { grid-column: 1 / -1; padding: 6px 0 10px; }
+.wheels { position: relative; display: flex; justify-content: center; gap: 8px; perspective: 600px; }
+.wheel-col { display: flex; align-items: center; gap: 4px; }
+.wheel {
+  height: 180px; width: 64px; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain;
+  scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+  transform-style: preserve-3d; outline: none; position: relative; z-index: 1;
+}
+.wheel::-webkit-scrollbar { display: none; }
+.wheel:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); border-radius: 10px; }
+.wheel-pad { height: 72px; }
+.wheel-item {
+  height: 36px; line-height: 36px; text-align: right; padding-right: 10px; scroll-snap-align: center;
+  font-size: 1.35rem; font-variant-numeric: tabular-nums; color: var(--text); cursor: pointer; user-select: none; -webkit-user-select: none;
+  backface-visibility: hidden;
+}
+.wheel-unit { position: relative; z-index: 1; font-weight: 600; font-size: .95rem; width: 3.2em; color: var(--text); }
+.wheel-band { position: absolute; left: 8px; right: 8px; top: 72px; height: 36px; border-radius: 10px; background: var(--surface-2); pointer-events: none; z-index: 0; }
+html.style-glass .wheel-band { background: var(--lg-glass-strong, var(--surface-2)); box-shadow: inset 0 1px 0 var(--lg-edge-dim); }
+.dur-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
+.dur-quick .chip { font-size: .8rem; padding: 4px 10px; }
+@media (max-width: 640px) {
+  .sheet-form .fi > .dur { grid-column: 2; grid-row: 1; }
+  .sheet-form .fi .dur-btn { width: auto; min-height: 34px; padding: 6px 12px; border: 0; border-radius: 8px; background: var(--sh-field); color: var(--primary); text-align: center; }
+  .sheet-form .fi .dur-btn.empty { color: var(--muted); }
+  .sheet-form .dur-panel { background: var(--sh-group); padding: 4px 0 12px; }
+  .sheet-form .fgroup > .dur-panel, .sheet-form .fcell > .dur-panel { position: relative; }
+  .sheet-form .fgroup .dur-panel::before { content: ''; position: absolute; top: 0; left: 14px; right: 0; border-top: 1px solid var(--sh-line); }
+  .sheet-form .wheel-band, html.style-glass .sheet-form .wheel-band { background: var(--sh-field); box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) { .wheel-item { transform: none !important; } }
+
+/* Kartenkopf: Ansichts-Umschalter, CSV und „+“ in einheitlicher Höhe (34 px) */
+.card-head .btn-row { align-items: center; }
+.card-head .btn-row > .segmented { padding: 2px; gap: 2px; height: 34px; box-sizing: border-box; align-items: stretch; flex-wrap: nowrap; }
+.card-head .btn-row > .segmented .seg-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0 11px; font-size: .85rem; line-height: 1; }
+.card-head .btn-row > .btn.small { height: 34px; min-height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; }
+.card-head .btn-row > .btn.add-icon { width: 34px; padding: 0; justify-content: center; }
+
+/* Glas-Stil, Leistung: Weichzeichner (backdrop-filter) nur dort, wo wirklich Inhalt darunter durchscrollt
+   (Kopfleiste, haftende Reiter-/Bearbeitungsleiste, Menüs, Dialoge). Karten, Knöpfe und Abzeichen im Seiteninhalt
+   liegen nur über dem ruhigen Seitenhintergrund – dort sieht man keinen Unterschied, Chromium/Edge muss aber
+   beim Scrollen jede dieser Flächen neu weichzeichnen, was ruckelt. */
+html.style-glass #app :not(.tabs, .tabs *, .edit-bar, .edit-bar *),
+html.style-glass #app :not(.tabs, .tabs *, .edit-bar, .edit-bar *)::before,
+html.style-glass #app :not(.tabs, .tabs *, .edit-bar, .edit-bar *)::after { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Kachel-Fenster „Nächste Schritte“: nur Kästchen und Titel */
+.tile-slim { min-height: 0; }
+.slim-tasks { list-style: none; margin: 0; padding: 0; }
+.slim-tasks li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 4px 7px 8px; border-left: 3px solid var(--pc); border-radius: 4px; }
+.slim-tasks li + li { margin-top: 2px; }
+.slim-tasks li:hover { background: var(--surface-2); }
+.slim-tasks .check { flex: none; margin-top: 1px; }
+.slim-title { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.slim-empty { padding: 12px 6px; }
+html.tile-mode .container:has(.tile-slim) { padding: 6px; }
+html.tile-pip body:has(.tile-slim) { padding: 8px !important; }
