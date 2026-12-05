@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-9';
+const APP_VERSION = '2026.12.5-10';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -2114,10 +2114,24 @@ function milestoneItem(m, { showProject = false, move = null } = {}) {
 
 /* ---------------------------- Projektliste ------------------------------- */
 
-function renderProjects() {
+function projectFilterCounts() {
   const live = liveProjects();
   const counts = { alle: live.length, archiv: data.projects.length - live.length };
   STATUS.forEach((s) => (counts[s.value] = live.filter((p) => p.status === s.value).length));
+  return { live, counts };
+}
+function projectFilterOptions(counts) {
+  return [{ value: 'alle', label: tr('Alle') }, ...STATUS, ...(counts.archiv ? [{ value: 'archiv', label: `🗄️ ${tr('Archiv')}` }] : [])];
+}
+/* Filter als Drop-down in der Ansichts-Pille */
+function projectFilterMenuHTML() {
+  const { counts } = projectFilterCounts();
+  return `<div class="pop-title">${tr('Filter')}</div>` + projectFilterOptions(counts).map((o) =>
+    `<button class="pop-item pf-item ${projectFilter === o.value ? 'on' : ''}" role="menuitemradio" aria-checked="${projectFilter === o.value}" data-action="filterProjects" data-id="${o.value}"><span>${o.label}</span><span class="pf-count">${counts[o.value]}</span></button>`).join('');
+}
+
+function renderProjects() {
+  const { live, counts } = projectFilterCounts();
   if (projectFilter !== 'alle' && !counts[projectFilter] && counts.alle) projectFilter = 'alle';
   const list = (projectFilter === 'archiv' ? data.projects.filter((p) => p.archived) : live)
     .filter((p) => projectFilter === 'alle' || projectFilter === 'archiv' || p.status === projectFilter)
@@ -2129,13 +2143,10 @@ function renderProjects() {
       <div><h1>${tr('Projekte')}</h1><p>${trp(data.projects.length, '{n} Projekt insgesamt', '{n} Projekte insgesamt')}</p></div>
       <button class="btn primary" data-action="newProject">${tr('+ Neues Projekt')}</button>
     </div>
-    <div class="toolbar-row">
-      <div class="chips">
-        ${[{ value: 'alle', label: tr('Alle') }, ...STATUS].map((s) =>
-          `<button class="chip ${projectFilter === s.value ? 'active' : ''}" data-action="filterProjects" data-id="${s.value}">${s.label} (${counts[s.value]})</button>`).join('')}
-        ${counts.archiv ? `<button class="chip ${projectFilter === 'archiv' ? 'active' : ''}" data-action="filterProjects" data-id="archiv">🗄️ ${tr('Archiv')} (${counts.archiv})</button>` : ''}
-      </div>
+    <div class="toolbar-row toolbar-end">
       <div class="segmented view-toggle" role="group" aria-label="${tr('Ansicht')}">
+        <button type="button" class="seg-btn pf-btn ${projectFilter !== 'alle' ? 'filtered' : ''}" data-action="projectFilterMenu" aria-haspopup="menu" title="${tr('Filter')}">⏷ <b>${(projectFilterOptions(counts).find((o) => o.value === projectFilter) || {}).label || tr('Alle')}</b> <small>${counts[projectFilter] ?? 0}</small></button>
+        <span class="seg-sep" aria-hidden="true"></span>
         <button type="button" class="seg-btn ${projectView === 'grid' ? 'active' : ''}" data-action="setProjectView" data-id="grid" aria-pressed="${projectView === 'grid'}" title="${tr('Kacheln')}">▦ <span>${tr('Kacheln')}</span></button>
         <button type="button" class="seg-btn ${projectView === 'list' ? 'active' : ''}" data-action="setProjectView" data-id="list" aria-pressed="${projectView === 'list'}" title="${tr('Liste')}">☰ <span>${tr('Liste')}</span></button>
         <button type="button" class="seg-btn ${projectView === 'roadmap' ? 'active' : ''}" data-action="setProjectView" data-id="roadmap" aria-pressed="${projectView === 'roadmap'}" title="${tr('Roadmap')}">🗺️ <span>${tr('Roadmap')}</span></button>
@@ -3702,6 +3713,7 @@ const actions = {
   },
 
   filterProjects({ id }) { projectFilter = id; render(); },
+  projectFilterMenu() { const btn = document.querySelector('.pf-btn'); if (btn) openPopover(btn, projectFilterMenuHTML()); },
   setProjectView({ id }) {
     projectView = ['list', 'roadmap'].includes(id) ? id : 'grid';
     try { localStorage.setItem('projekttracker.ui.projectView', projectView); } catch { /* ignorieren */ }

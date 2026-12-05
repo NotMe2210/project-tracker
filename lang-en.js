@@ -1631,4 +1631,5 @@ I18N.en = {
   "Tägliche Erinnerung ausgeschaltet": "Daily reminder turned off",
   "Test gesendet – die Mitteilung sollte gleich erscheinen.": "Test sent – the notification should appear shortly.",
   "Senden fehlgeschlagen (Push-Dienst antwortet mit {status}).": "Sending failed (push service replied {status}).",
+  "Filter": "Filter",
 };

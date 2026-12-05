@@ -2,6 +2,16 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-10",
+      "date": "2026-12-05",
+      "de": [
+        "🗂️ Projekte: Die Filter (Alle, Status, Archiv) stecken jetzt in einem Drop-down-Menü, das mit den Ansichtsknöpfen in einer Pille liegt – spart Platz"
+      ],
+      "en": [
+        "🗂️ Projects: the filters (All, status, archive) now live in a drop-down menu that shares one pill with the view buttons – saves space"
+      ]
+    },
+    {
       "version": "2026.12.5-9",
       "date": "2026-12-05",
       "de": [
