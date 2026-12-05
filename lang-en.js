@@ -1636,4 +1636,8 @@ I18N.en = {
   "{name} als Fenster lösen": "Pop out {name} as a window",
   "Diese Kachel hat gerade keinen Inhalt.": "This tile has no content right now.",
   "Das Fenster wurde blockiert – bitte Pop-ups für Protrac erlauben.": "The window was blocked – please allow pop-ups for Protrac.",
+  "Dauer wählen": "Choose duration",
+  "Std.": "hrs",
+  "Min.": "min",
+  "Arbeitszeit – wird mit der gebuchten Zeit verglichen": "Working time – compared with the time logged",
 };
