@@ -2157,9 +2157,20 @@ input[data-dur][readonly] { cursor: pointer; caret-color: transparent; }
 .dur-hm, .dur-range { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dur-field.is-range .dur-hm, .dur-field:not(.is-range) .dur-range { display: none; }
 .form .dur-h, .form .dur-m { width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; }
+/* Stepper: − Zahl + als eine Einheit */
+.dur-st { display: inline-flex; flex: none; align-items: stretch; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); overflow: hidden; }
+.dur-st:focus-within { outline: 2px solid var(--primary); outline-offset: -1px; }
+.dur-st button { border: 0; background: none; width: 30px; font: inherit; font-size: 1.05rem; color: var(--primary); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.dur-st button:hover { background: var(--surface-2); }
+.dur-st button:active { background: var(--primary-soft, var(--surface-2)); }
+.form .dur-st input.dur-h, .form .dur-st input.dur-m, html.style-glass .form .dur-st input.dur-h, html.style-glass .form .dur-st input.dur-m { width: 2.6em; border: 0; border-radius: 0; box-shadow: none; background: none; outline: none; padding: 8px 0; }
+html.style-glass .dur-st { background: var(--lg-glass-strong, var(--bg)); border-color: var(--lg-edge-dim, var(--border)); }
+.dur-seg { display: inline-flex; gap: 2px; padding: 2px; margin-left: 8px; border: 1px solid var(--border); border-radius: 999px; }
+.dur-seg button { border: 0; background: none; min-width: 28px; padding: 3px 8px; border-radius: 999px; font: inherit; font-size: .75rem; color: var(--muted); cursor: pointer; font-variant-numeric: tabular-nums; }
+.dur-seg button[aria-checked="true"], html.style-glass .dur-seg button[aria-checked="true"] { background: var(--primary); color: var(--primary-contrast, #fff); }
+.dur-seg-lbl { font-size: .72rem; color: var(--muted); }
 .dur-range { flex-wrap: wrap; max-width: 100%; }
 .form .dur-from, .form .dur-to { flex: 1 1 6em; width: auto; min-width: 0; }
-.dur-step:first-of-type { margin-left: 6px; }
 .dur-u { color: var(--muted); font-size: .85rem; }
 .dur-calc { flex-basis: 100%; color: var(--muted); font-size: .8rem; white-space: nowrap; }
 .dur-calc:empty { display: none; }

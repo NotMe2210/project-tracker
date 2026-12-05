@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-16';
+const APP_VERSION = '2026.12.5-17';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -3328,6 +3328,8 @@ function fieldHTML(f) {
 const WHEEL_ROW = 36; // Höhe einer Zeile im Rad (px)
 const COARSE = matchMedia('(pointer: coarse)').matches; // Finger statt Maus: Dauer per Rad
 const DUR_MODE_KEY = 'projekttracker.ui.durMode'; // 'range' = Von–bis statt Dauer (merkt sich die letzte Wahl)
+const DUR_STEP_KEY = 'projekttracker.ui.durStep'; // Minuten-Schrittweite der Stepper (1 · 5 · 15)
+const durStepPref = () => { try { const n = +localStorage.getItem(DUR_STEP_KEY); return [1, 5, 15].includes(n) ? n : 5; } catch { return 5; } };
 const durRangePref = () => { try { return localStorage.getItem(DUR_MODE_KEY) === 'range'; } catch { return false; } };
 /* Dauer-Feld: am PC zwei Zahlenfelder (Std | Min) + Schnellwahl, auf Touch-Geräten ein Feld, das das Rad öffnet.
    Optional (Zeiteinträge) per Kästchen „Von–bis“: Start- und Endzeit, die Dauer wird daraus berechnet.
@@ -3335,12 +3337,12 @@ const durRangePref = () => { try { return localStorage.getItem(DUR_MODE_KEY) ===
 function durationFieldHTML(id, f, v) {
   const min = parseDuration(v) || 0, h = Math.floor(min / 60), m = min % 60;
   const range = !!f.range && durRangePref();
-  const step = COARSE ? '' : `<button type="button" class="chip dur-step" data-dur-add="-15" aria-label="${tr('15 Minuten weniger')}">−15</button><button type="button" class="chip dur-step" data-dur-add="15" aria-label="${tr('15 Minuten mehr')}">+15</button>`;
   const main = COARSE
     ? `<input id="${id}" type="text" class="dur-show" value="${min ? fmtHM(min) : ''}" placeholder="${esc(f.placeholder || '1:30')}" readonly inputmode="none" autocomplete="off" data-dur aria-label="${esc(f.label)}">`
-    : `<input id="${id}" type="text" class="dur-h" inputmode="numeric" autocomplete="off" value="${min ? h : ''}" placeholder="0" aria-label="${tr('Stunden')}"><span class="dur-u">${tr('Std.')}</span>
-       <input type="text" class="dur-m" inputmode="numeric" autocomplete="off" value="${min ? m : ''}" placeholder="0" aria-label="${tr('Minuten')}"><span class="dur-u">${tr('Min.')}</span>`;
-  const quick = COARSE ? '' : `<span class="dur-quick-row">${[15, 30, 45, 60, 90, 120].map((q) => `<button type="button" class="chip" data-dur-set="${q}" title="${esc(fmtDuration(q))}">${fmtHM(q)}</button>`).join('')}${step}</span>`;
+    : `<span class="dur-st"><button type="button" data-dur-step="h" data-dir="-1" aria-label="${tr('Eine Stunde weniger')}" tabindex="-1">−</button><input id="${id}" type="text" class="dur-h" inputmode="numeric" autocomplete="off" value="${min ? h : ''}" placeholder="0" aria-label="${tr('Stunden')}"><button type="button" data-dur-step="h" data-dir="1" aria-label="${tr('Eine Stunde mehr')}" tabindex="-1">+</button></span><span class="dur-u">${tr('Std.')}</span>
+       <span class="dur-st"><button type="button" data-dur-step="m" data-dir="-1" aria-label="${tr('Weniger Minuten')}" tabindex="-1">−</button><input type="text" class="dur-m" inputmode="numeric" autocomplete="off" value="${min ? m : ''}" placeholder="0" aria-label="${tr('Minuten')}"><button type="button" data-dur-step="m" data-dir="1" aria-label="${tr('Mehr Minuten')}" tabindex="-1">+</button></span><span class="dur-u">${tr('Min.')}</span>
+       <span class="dur-seg" role="radiogroup" aria-label="${tr('Minuten-Schrittweite')}">${[1, 5, 15].map((n) => `<button type="button" role="radio" aria-checked="${n === durStepPref()}" data-dur-size="${n}">${n}</button>`).join('')}</span><span class="dur-seg-lbl">${tr('Min.-Schritt')}</span>`;
+  const quick = COARSE ? '' : `<span class="dur-quick-row">${[15, 30, 45, 60, 90, 120].map((q) => `<button type="button" class="chip" data-dur-set="${q}" title="${esc(fmtDuration(q))}">${fmtHM(q)}</button>`).join('')}</span>`;
   const mode = f.range ? `<button type="button" class="dur-mode" role="checkbox" aria-checked="${range}" data-dur-mode><span class="dur-box" aria-hidden="true"></span>${tr('Von–bis eingeben')}</button>` : '';
   return `<span class="dur-field ${range ? 'is-range' : ''}" data-dur-field data-max-h="${f.maxHours || 24}">
       <input type="hidden" name="${f.name}" value="${min ? fmtHM(min) : ''}" data-dur-val>
@@ -3353,12 +3355,15 @@ function durSet(field, min, from = null) {
   min = Math.max(0, Math.min((+field.dataset.maxH || 24) * 60 + 59, Math.round(min || 0)));
   field.querySelector('[data-dur-val]').value = min ? fmtHM(min) : '';
   const hEl = field.querySelector('.dur-h'), mEl = field.querySelector('.dur-m'), show = field.querySelector('.dur-show');
-  if (hEl && hEl !== from) hEl.value = min ? Math.floor(min / 60) : '';
-  if (mEl && mEl !== from) mEl.value = min ? min % 60 : '';
+  // Beim Tippen das jeweils andere, noch leere Feld nicht mit „0“ füllen (sonst landet die Eingabe davor)
+  if (hEl && hEl !== from && !(from && hEl.value === '' && min < 60)) hEl.value = min ? Math.floor(min / 60) : '';
+  if (mEl && mEl !== from && !(from && mEl.value === '' && min % 60 === 0)) mEl.value = min ? min % 60 : '';
   if (show) show.value = min ? fmtHM(min) : '';
   const calc = field.querySelector('.dur-calc');
   if (calc) calc.textContent = min ? fmtDuration(min) : '';
 }
+/** Um n Minuten weiterzählen und dabei auf das n-Raster einrasten (32 → +5 → 35, nicht 37) */
+const durStepBy = (min, dir, n) => (dir > 0 ? Math.floor(min / n) * n + n : Math.ceil(min / n) * n - n);
 const durOf = (field) => parseDuration(field.querySelector('[data-dur-val]').value) || 0;
 const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 function durFromRange(field) {
@@ -3403,6 +3408,7 @@ document.addEventListener('input', (e) => {
   const h = +(field.querySelector('.dur-h').value || 0), m = +(field.querySelector('.dur-m').value || 0);
   durSet(field, h * 60 + m, e.target);
 });
+document.addEventListener('focusin', (e) => { if (e.target.matches?.('.dur-h, .dur-m')) e.target.select(); }); // Überschreiben statt Anhängen
 document.addEventListener('change', (e) => {
   const field = e.target.closest?.('[data-dur-field]');
   if (field && e.target.matches('.dur-h, .dur-m')) durSet(field, durOf(field)); // z. B. 90 Min → 1 Std 30 Min
@@ -3411,14 +3417,13 @@ document.addEventListener('keydown', (e) => {
   if (!e.target.matches?.('.dur-h, .dur-m') || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
   e.preventDefault();
   const field = e.target.closest('[data-dur-field]'), dir = e.key === 'ArrowUp' ? 1 : -1;
-  const step = e.target.matches('.dur-h') ? 60 : e.shiftKey ? 1 : 5;
-  durSet(field, durOf(field) + dir * step);
+  durSet(field, e.target.matches('.dur-h') ? durOf(field) + dir * 60 : durStepBy(durOf(field), dir, e.shiftKey ? 1 : durStepPref()));
 });
 document.addEventListener('wheel', (e) => { // Mausrad über dem (fokussierten) Feld zählt hoch/runter
   if (!e.target.matches?.('.dur-h, .dur-m') || document.activeElement !== e.target) return;
   e.preventDefault();
   const field = e.target.closest('[data-dur-field]'), dir = e.deltaY < 0 ? 1 : -1;
-  durSet(field, durOf(field) + dir * (e.target.matches('.dur-h') ? 60 : 5));
+  durSet(field, e.target.matches('.dur-h') ? durOf(field) + dir * 60 : durStepBy(durOf(field), dir, durStepPref()));
 }, { passive: false });
 function wheelHTML(unit, max, val, label) {
   const items = Array.from({ length: max + 1 }, (_, i) => `<div class="wheel-item" data-v="${i}">${i}</div>`).join('');
@@ -3482,12 +3487,27 @@ document.addEventListener('click', (e) => {
   if (inp) { openDurationWheel(inp); return; }
   const mode = e.target.closest('[data-dur-mode]');
   if (mode) { e.preventDefault(); durToggleRange(mode.closest('label').querySelector('[data-dur-field]')); return; }
-  const set = e.target.closest('[data-dur-set], [data-dur-add]');
+  const stepBtn = e.target.closest('[data-dur-step]');
+  if (stepBtn) {
+    e.preventDefault();
+    const field = stepBtn.closest('[data-dur-field]');
+    const dir = +stepBtn.dataset.dir;
+    durSet(field, stepBtn.dataset.durStep === 'h' ? durOf(field) + dir * 60 : durStepBy(durOf(field), dir, e.shiftKey ? 1 : durStepPref()));
+    return;
+  }
+  const size = e.target.closest('[data-dur-size]');
+  if (size) {
+    e.preventDefault();
+    try { localStorage.setItem(DUR_STEP_KEY, size.dataset.durSize); } catch { /* egal */ }
+    document.querySelectorAll('[data-dur-size]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.durSize === size.dataset.durSize)));
+    return;
+  }
+  const set = e.target.closest('[data-dur-set]');
   if (set) {
     e.preventDefault();
     const field = set.closest('label').querySelector('[data-dur-field]');
     if (field.classList.contains('is-range')) durToggleRange(field); // Schnellwahl = Dauer direkt
-    durSet(field, set.dataset.durSet !== undefined ? +set.dataset.durSet : durOf(field) + +set.dataset.durAdd);
+    durSet(field, +set.dataset.durSet);
     return;
   }
   const item = e.target.closest('.wheel-item');
@@ -4431,9 +4451,9 @@ function taskForm(t) {
     fields.push({ name: 'milestoneId', label: tr('Meilenstein'), type: 'select', value: t.milestoneId || '', options: [{ value: '', label: tr('– keiner –') }, ...opts.map((m) => ({ value: m.id, label: m.title }))] });
   }
   if (data.people.length || data.teams.length) fields.push(assigneeField(pid, t.assignees));
-  fields.push({ name: 'repeat', label: tr('Wiederholen'), type: 'select', half: true, value: t.repeat || '',
+  fields.push({ name: 'repeat', label: tr('Wiederholen'), type: 'select', half: COARSE, // PC: Aufwand braucht die volle Breite value: t.repeat || '',
     options: REPEATS.map((r) => ({ value: r.value, label: r.label })), hint: tr('Beim Abhaken entsteht die nächste Aufgabe') });
-  fields.push({ name: 'estimate', label: tr('Geschätzter Aufwand'), type: 'duration', half: true, placeholder: '2:00', maxHours: 99,
+  fields.push({ name: 'estimate', label: tr('Geschätzter Aufwand'), type: 'duration', half: COARSE, placeholder: '2:00', maxHours: 99,
     value: t.estimate ? fmtHM(t.estimate) : '', hint: t.id && taskMinutes(t.id) ? tr('Bisher gebucht: {d}', { d: fmtDuration(taskMinutes(t.id)) }) : tr('Arbeitszeit – wird mit der gebuchten Zeit verglichen') });
   // Planung (optional): Dauer, frühester Start, Vorgänger → Zeitplan & kritischer Pfad
   fields.push({ name: 'duration', label: tr('Dauer (Arbeitstage)'), type: 'number', value: t.duration, placeholder: '1', half: true,

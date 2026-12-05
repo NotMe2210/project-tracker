@@ -1645,4 +1645,10 @@ I18N.en = {
   "Von–bis eingeben": "Enter from–to",
   "Von": "From",
   "Bis": "To",
+  "Eine Stunde weniger": "One hour less",
+  "Eine Stunde mehr": "One hour more",
+  "Weniger Minuten": "Fewer minutes",
+  "Mehr Minuten": "More minutes",
+  "Minuten-Schrittweite": "Minute step size",
+  "Min.-Schritt": "min step",
 };
