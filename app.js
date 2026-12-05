@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-11';
+const APP_VERSION = '2026.12.5-12';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -753,6 +753,7 @@ function render() {
   else if (r.view === 'projekt') html = renderProject(r.id, r.tab);
   else if (r.view === 'einstellungen') html = renderSettings();
   else if (r.view === 'woche') html = renderWeekReview(r.id);
+  else if (r.view === 'kachel') html = tileWindowHTML(r.id);
   else html = renderDashboard();
   app.innerHTML = html;
   afterRender(r);
@@ -767,6 +768,7 @@ function render() {
   });
   renderTimer();
   updateAppBadge();
+  renderTilePip();
   if (r.view === 'einstellungen' && !pushInfo.checked) refreshPush().then(() => { if (parseRoute().view === 'einstellungen') render(); });
 }
 
@@ -777,6 +779,7 @@ function afterRender(r) {
   const p = r.view === 'projekt' ? getProject(r.id) : null;
   const root = document.documentElement;
   root.classList.toggle('proj-tint', !!p);
+  root.classList.toggle('tile-mode', r.view === 'kachel');
   if (p) root.style.setProperty('--proj', p.color || 'var(--primary)'); else root.style.removeProperty('--proj');
   updateTopColor();
   const ct = $('#compact-title');
@@ -1178,7 +1181,8 @@ function renderLayoutGrid(cfg, defs, renderFn, { edit = false, statDefs = [] } =
         <button type="button" class="btn small icon" data-edit="hide" data-wid="${w.id}" title="${tr('Ausblenden')}" aria-label="${tr('{name} ausblenden', { name: esc(m.label) })}">✕</button>
       </div>
       ${w.id === 'stats' && editState?.tilesOpen ? `<div class="w-tiles">${statDefs.map((t) => `<button type="button" class="chip ${cfg.stats.includes(t.id) ? 'active' : ''}" data-edit="stat" data-stat="${t.id}">${esc(t.label)}</button>`).join('')}</div>` : ''}` : '';
-    return `<div class="w-item ${spans.get(w.id)} size-${sizeOf(w)}" data-wid="${w.id}" data-size="${sizeOf(w)}">${tools}${w.html}</div>`;
+    const pop = !edit && defs === DASH_DEFS ? `<button type="button" class="w-pop" data-action="popTile" data-id="${w.id}" title="${tr('Als Fenster lösen')}" aria-label="${tr('{name} als Fenster lösen', { name: esc(m.label) })}">${POP_SVG}</button>` : '';
+    return `<div class="w-item ${spans.get(w.id)} size-${sizeOf(w)}" data-wid="${w.id}" data-size="${sizeOf(w)}">${tools}${pop}${w.html}</div>`;
   });
   const hidden = cfg.widgets.filter((w) => !w.visible);
   const tray = edit ? `<div class="w-tray">
@@ -1186,6 +1190,65 @@ function renderLayoutGrid(cfg, defs, renderFn, { edit = false, statDefs = [] } =
       ${hidden.map((w) => `<button type="button" class="chip" data-edit="show" data-wid="${w.id}">+ ${meta(w.id).icon} ${esc(meta(w.id).label)}</button>`).join('')}
     </div>` : '';
   return `<div class="wgrid ${edit ? 'editing' : ''}">${items.join('')}</div>${tray}`;
+}
+
+const POP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>';
+
+/* ---- Kachel als eigenes Fenster ----
+   Chrome/Edge (Desktop): schwebendes Fenster, das über allen Programmen bleibt (Document Picture-in-Picture).
+   Andere Browser: schlankes Fenster mit nur dieser Kachel (#/kachel/<id>); es bleibt über den
+   localStorage-Abgleich mit dem Hauptfenster aktuell. */
+/** Fenstertitel ohne laufenden Timer: im Kachel-Fenster der Name der Kachel */
+function baseTitle() { const r = parseRoute(); return r.view === 'kachel' ? `${tileLabel(r.id)} – Protrac` : BRAND; }
+const tileLabel = (id) => DASH_DEFS.find((d) => d.id === id)?.label || 'Protrac';
+function tileWindowHTML(id) {
+  const known = DASH_DEFS.some((d) => d.id === id);
+  const html = known && data.projects.length ? renderWidget(id, dashboardContext(), dashboardConfig()) : '';
+  return `<div class="tile-win" data-wid="${esc(id || '')}">${html
+    || `<section class="card"><h2>${esc(tileLabel(id))}</h2><div class="empty">${tr('Diese Kachel hat gerade keinen Inhalt.')}</div></section>`}</div>`;
+}
+let tilePip = null; // { win, id }
+async function openTilePip(id, w, h) {
+  if (tilePip?.win && !tilePip.win.closed) tilePip.win.close();
+  const win = await window.documentPictureInPicture.requestWindow({ width: w, height: h });
+  tilePip = { win, id };
+  const d = win.document;
+  d.title = `${tileLabel(id)} – Protrac`;
+  document.querySelectorAll('link[rel="stylesheet"], style').forEach((n) => {
+    const c = n.cloneNode(true);
+    if (c.href) c.href = n.href; // absolute Adresse – das Fenster hat keine eigene
+    d.head.appendChild(c);
+  });
+  d.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#/"]');
+    if (a) { e.preventDefault(); location.hash = a.getAttribute('href'); window.focus(); return; }
+    const el = e.target.closest('[data-action]');
+    const fn = el && actions[el.dataset.action];
+    if (!fn) return;
+    e.preventDefault();
+    fn({ ...el.dataset });
+    syncTimerSound();
+  });
+  win.addEventListener('pagehide', () => { if (tilePip?.win === win) tilePip = null; });
+  renderTilePip();
+}
+function renderTilePip() {
+  if (!tilePip) return;
+  const { win, id } = tilePip;
+  if (win.closed) { tilePip = null; return; }
+  const d = win.document, root = document.documentElement;
+  d.documentElement.className = root.className.replace(/\bproj-tint\b/, '') + ' tile-mode tile-pip';
+  d.documentElement.setAttribute('style', root.getAttribute('style') || '');
+  d.documentElement.lang = root.lang;
+  // im Hauptdokument (losgelöst) vorbereiten, damit die Symbole wie gewohnt eingesetzt werden
+  const tmp = document.createElement('div');
+  tmp.innerHTML = tileWindowHTML(id);
+  iconize(tmp);
+  const sl = d.querySelector('.scroll-list')?.scrollTop || 0, y = win.scrollY;
+  d.body.innerHTML = tmp.innerHTML;
+  const list = d.querySelector('.scroll-list');
+  if (list) list.scrollTop = sl;
+  win.scrollTo(0, y);
 }
 
 const layoutEmpty = (cfg) => !cfg.widgets.some((w) => w.visible);
@@ -3730,6 +3793,17 @@ const actions = {
   },
 
   filterProjects({ id }) { projectFilter = id; render(); },
+  async popTile({ id }) {
+    const item = document.querySelector(`.w-item[data-wid="${CSS.escape(id)}"]`);
+    const r = item?.getBoundingClientRect();
+    const w = Math.round(Math.min(560, Math.max(320, r?.width || 380)));
+    const h = Math.round(Math.min(720, Math.max(260, (r?.height || 420) + 24)));
+    if ('documentPictureInPicture' in window) {
+      try { await openTilePip(id, w, h); return; } catch (e) { /* nicht erlaubt → normales Fenster */ }
+    }
+    const win = window.open(`${APP_BASE()}#/kachel/${encodeURIComponent(id)}`, `protrac-tile-${id}`, `popup,width=${w},height=${h + 40}`);
+    if (!win) toast(tr('Das Fenster wurde blockiert – bitte Pop-ups für Protrac erlauben.'));
+  },
   projectFilterMenu() { const btn = document.querySelector('.pf-btn'); if (btn) openPopover(btn, projectFilterMenuHTML()); },
   setProjectView({ id }) {
     projectView = ['list', 'roadmap'].includes(id) ? id : 'grid';
@@ -4706,7 +4780,7 @@ setInterval(() => {
   tickTimerBeep();
   syncTimerSound();
   if (data.timer) renderTimer();
-  else if (document.title !== BRAND) document.title = BRAND;
+  else if (document.title !== baseTitle()) document.title = baseTitle();
 }, 1000);
 // Beim Zurückkehren zur App sofort nachziehen (Handy pausiert Timer im Hintergrund)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { tickPomodoro(); if (data.timer) renderTimer(true); } });
@@ -5672,6 +5746,16 @@ document.addEventListener('click', (e) => { if (suppressClick) { e.stopPropagati
 
 let lastQaButton = null;
 document.addEventListener('click', (e) => {
+  // Kachel-Fenster: Links öffnen im Hauptfenster
+  if (parseRoute().view !== 'kachel') return;
+  const a = e.target.closest('a[href^="#/"]');
+  if (!a) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const main = window.opener && !window.opener.closed ? window.opener : null;
+  if (main) { try { main.location.hash = a.getAttribute('href'); main.focus(); return; } catch (err) { /* anderes Fenster */ } }
+  window.open(`${APP_BASE()}${a.getAttribute('href')}`, 'protrac-main');
+}, true);
+document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
   if (!el) return;
   if (el.dataset.action === 'quickMenu') lastQaButton = el;
@@ -5862,6 +5946,7 @@ window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); }
 // dort übernimmt die Hinweisleiste die Erinnerung.
 window.addEventListener('beforeunload', (e) => {
   if (isServerMode() && syncState.dirty && server.authed) push({ keepalive: true });
+  if (parseRoute().view === 'kachel') return; // Kachel-Fenster: die Erinnerung übernimmt das Hauptfenster
   if (!hasUnsavedChanges() && !(isServerMode() && syncState.dirty)) return;
   e.preventDefault();
   e.returnValue = '';
@@ -9322,7 +9407,7 @@ function applyLanguage() {
   document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = tr(el.dataset.i18nTitle); });
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', tr(el.dataset.i18nAria)); });
   document.querySelector('meta[name="description"]')?.setAttribute('content', tr('Persönlicher Projekttracker für Zeit, Investitionen, Meilensteine und Aufgaben – mit Motivationshilfen.'));
-  if (!data.timer) document.title = BRAND;
+  if (!data.timer) document.title = baseTitle();
   applyShortcutHint();
   updateSideToggle();
 }

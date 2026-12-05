@@ -2110,3 +2110,27 @@ html.ios-app { --ios-edge: 6px; background-color: var(--top-col, var(--bg)); }
   html.ios-app.style-glass #top-edge { background: var(--lg-full); background-repeat: no-repeat; background-position: 0 0; background-size: 100% 100vh; background-size: 100% 100lvh; background-color: var(--top-col); } /* Farbe, die iOS hinter die Statusleiste legt */
   html.ios-app.style-glass #top-edge::after { display: none; }
 }
+
+/* ==== Kachel als eigenes Fenster ==== */
+.w-item { position: relative; }
+.w-pop {
+  position: absolute; top: -10px; right: -10px; z-index: 3; width: 30px; height: 30px; padding: 0; /* auf der Ecke, damit nichts im Kopf verdeckt wird */
+  display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--muted); cursor: pointer; box-shadow: var(--shadow);
+  opacity: 0; transform: scale(.9); transition: opacity .15s, transform .15s;
+}
+.w-pop svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.w-item:hover > .w-pop, .w-pop:focus-visible { opacity: 1; transform: none; }
+.w-pop:hover { color: var(--primary); }
+@media (max-width: 640px), (hover: none) { .w-pop { display: none; } }
+html.style-glass .w-pop { background: var(--lg-glass-strong, var(--surface)); }
+
+html.tile-mode body { padding: 0 !important; }
+html.tile-mode :is(.topbar, #update-bar, #backup-bar, #fab-plus, .pomo-fab) { display: none !important; }
+html.tile-mode .container { max-width: none; padding: 10px; }
+html.tile-mode body::before { display: none; }
+html.tile-mode #top-edge { display: none; }
+.tile-win { display: flex; flex-direction: column; min-height: calc(100vh - 20px); }
+.tile-win > .card, .tile-win > .banner, .tile-win > .callout, .tile-win > .stats { flex: 1; margin: 0; }
+.tile-win .scroll-list { max-height: none; }
+html.tile-pip body { margin: 0; padding: 10px; }

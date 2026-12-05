@@ -2,6 +2,16 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-12",
+      "date": "2026-12-05",
+      "de": [
+        "🪟 Übersicht: Jede Kachel (z. B. „Nächste Schritte“) lässt sich über den Knopf oben rechts als eigenes Fenster lösen – in Chrome und Edge schwebt es über allen Programmen, in anderen Browsern öffnet sich ein schlankes Fenster nur mit dieser Kachel. Abhaken und Co. funktionieren dort direkt, beide Fenster bleiben abgeglichen"
+      ],
+      "en": [
+        "🪟 Overview: every tile (e.g. “Next steps”) can be popped out as its own window via the button at the top right – in Chrome and Edge it floats above all other programs, in other browsers a slim window with just that tile opens. Checking off tasks etc. works right there, and both windows stay in sync"
+      ]
+    },
+    {
       "version": "2026.12.5-11",
       "date": "2026-12-05",
       "de": [
