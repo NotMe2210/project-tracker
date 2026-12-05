@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-14';
+const APP_VERSION = '2026.12.5-17';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -3326,40 +3326,133 @@ function fieldHTML(f) {
 
 /* ---- Dauer per Rad (wie Timer/Wecker unter iOS): Stunden und Minuten getrennt drehen ---- */
 const WHEEL_ROW = 36; // Höhe einer Zeile im Rad (px)
+const COARSE = matchMedia('(pointer: coarse)').matches; // Finger statt Maus: Dauer per Rad
+const DUR_MODE_KEY = 'projekttracker.ui.durMode'; // 'range' = Von–bis statt Dauer (merkt sich die letzte Wahl)
+const DUR_STEP_KEY = 'projekttracker.ui.durStep'; // Minuten-Schrittweite der Stepper (1 · 5 · 15)
+const durStepPref = () => { try { const n = +localStorage.getItem(DUR_STEP_KEY); return [1, 5, 15].includes(n) ? n : 5; } catch { return 5; } };
+const durRangePref = () => { try { return localStorage.getItem(DUR_MODE_KEY) === 'range'; } catch { return false; } };
+/* Dauer-Feld: am PC zwei Zahlenfelder (Std | Min) + Schnellwahl, auf Touch-Geräten ein Feld, das das Rad öffnet.
+   Optional (Zeiteinträge) per Kästchen „Von–bis“: Start- und Endzeit, die Dauer wird daraus berechnet.
+   Der eigentliche Wert steht im versteckten Feld als h:mm. */
 function durationFieldHTML(id, f, v) {
-  const min = parseDuration(v) || 0;
-  return `<span class="dur" data-dur data-max-h="${f.maxHours || 24}">
-    <input type="hidden" name="${f.name}" value="${min ? fmtHM(min) : ''}">
-    <button type="button" class="dur-btn ${min ? '' : 'empty'}" id="${id}" aria-expanded="false">${min ? esc(fmtDuration(min)) : esc(tr('Dauer wählen'))}</button>
-  </span>`;
+  const min = parseDuration(v) || 0, h = Math.floor(min / 60), m = min % 60;
+  const range = !!f.range && durRangePref();
+  const main = COARSE
+    ? `<input id="${id}" type="text" class="dur-show" value="${min ? fmtHM(min) : ''}" placeholder="${esc(f.placeholder || '1:30')}" readonly inputmode="none" autocomplete="off" data-dur aria-label="${esc(f.label)}">`
+    : `<span class="dur-st"><button type="button" data-dur-step="h" data-dir="-1" aria-label="${tr('Eine Stunde weniger')}" tabindex="-1">−</button><input id="${id}" type="text" class="dur-h" inputmode="numeric" autocomplete="off" value="${min ? h : ''}" placeholder="0" aria-label="${tr('Stunden')}"><button type="button" data-dur-step="h" data-dir="1" aria-label="${tr('Eine Stunde mehr')}" tabindex="-1">+</button></span><span class="dur-u">${tr('Std.')}</span>
+       <span class="dur-st"><button type="button" data-dur-step="m" data-dir="-1" aria-label="${tr('Weniger Minuten')}" tabindex="-1">−</button><input type="text" class="dur-m" inputmode="numeric" autocomplete="off" value="${min ? m : ''}" placeholder="0" aria-label="${tr('Minuten')}"><button type="button" data-dur-step="m" data-dir="1" aria-label="${tr('Mehr Minuten')}" tabindex="-1">+</button></span><span class="dur-u">${tr('Min.')}</span>
+       <span class="dur-seg" role="radiogroup" aria-label="${tr('Minuten-Schrittweite')}">${[1, 5, 15].map((n) => `<button type="button" role="radio" aria-checked="${n === durStepPref()}" data-dur-size="${n}">${n}</button>`).join('')}</span><span class="dur-seg-lbl">${tr('Min.-Schritt')}</span>`;
+  const quick = COARSE ? '' : `<span class="dur-quick-row">${[15, 30, 45, 60, 90, 120].map((q) => `<button type="button" class="chip" data-dur-set="${q}" title="${esc(fmtDuration(q))}">${fmtHM(q)}</button>`).join('')}</span>`;
+  const mode = f.range ? `<button type="button" class="dur-mode" role="checkbox" aria-checked="${range}" data-dur-mode><span class="dur-box" aria-hidden="true"></span>${tr('Von–bis eingeben')}</button>` : '';
+  return `<span class="dur-field ${range ? 'is-range' : ''}" data-dur-field data-max-h="${f.maxHours || 24}">
+      <input type="hidden" name="${f.name}" value="${min ? fmtHM(min) : ''}" data-dur-val>
+      <span class="dur-hm">${main}</span>
+      <span class="dur-range"><input type="time" class="dur-from" aria-label="${tr('Von')}"><span class="dur-u">–</span><input type="time" class="dur-to" aria-label="${tr('Bis')}"><output class="dur-calc">${range && min ? esc(fmtDuration(min)) : ''}</output></span>
+    </span>${quick || mode ? `<span class="dur-extra">${quick}${mode}</span>` : ''}`;
 }
+/** Dauer in Minuten in alle Teile des Felds schreiben (außer in das gerade bearbeitete) */
+function durSet(field, min, from = null) {
+  min = Math.max(0, Math.min((+field.dataset.maxH || 24) * 60 + 59, Math.round(min || 0)));
+  field.querySelector('[data-dur-val]').value = min ? fmtHM(min) : '';
+  const hEl = field.querySelector('.dur-h'), mEl = field.querySelector('.dur-m'), show = field.querySelector('.dur-show');
+  // Beim Tippen das jeweils andere, noch leere Feld nicht mit „0“ füllen (sonst landet die Eingabe davor)
+  if (hEl && hEl !== from && !(from && hEl.value === '' && min < 60)) hEl.value = min ? Math.floor(min / 60) : '';
+  if (mEl && mEl !== from && !(from && mEl.value === '' && min % 60 === 0)) mEl.value = min ? min % 60 : '';
+  if (show) show.value = min ? fmtHM(min) : '';
+  const calc = field.querySelector('.dur-calc');
+  if (calc) calc.textContent = min ? fmtDuration(min) : '';
+}
+/** Um n Minuten weiterzählen und dabei auf das n-Raster einrasten (32 → +5 → 35, nicht 37) */
+const durStepBy = (min, dir, n) => (dir > 0 ? Math.floor(min / n) * n + n : Math.ceil(min / n) * n - n);
+const durOf = (field) => parseDuration(field.querySelector('[data-dur-val]').value) || 0;
+const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function durFromRange(field) {
+  const a = field.querySelector('.dur-from').value, b = field.querySelector('.dur-to').value;
+  if (!a || !b) { durSet(field, 0); return; }
+  const toMin = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+  let d = toMin(b) - toMin(a);
+  if (d < 0) d += 24 * 60; // über Mitternacht
+  durSet(field, d);
+}
+function durToggleRange(field) {
+  const on = !field.classList.contains('is-range');
+  field.classList.toggle('is-range', on);
+  const btn = field.parentElement.querySelector('[data-dur-mode]');
+  btn?.setAttribute('aria-checked', String(on));
+  try { localStorage.setItem(DUR_MODE_KEY, on ? 'range' : 'dur'); } catch { /* egal */ }
+  document.querySelectorAll('.dur-panel').forEach((p) => p.remove());
+  if (on) { // Bis = jetzt (auf 5 Min gerundet), Von = jetzt minus bisherige Dauer
+    const now = new Date(); now.setMinutes(Math.round(now.getMinutes() / 5) * 5, 0, 0);
+    const to = field.querySelector('.dur-to'), from = field.querySelector('.dur-from');
+    if (!to.value) to.value = hhmm(now);
+    if (!from.value && durOf(field)) from.value = hhmm(new Date(now - durOf(field) * 60000));
+    durFromRange(field);
+    (from.value ? to : from).focus();
+  }
+}
+document.addEventListener('input', (e) => {
+  const field = e.target.closest?.('[data-dur-field]');
+  if (!field) return;
+  if (e.target.matches('.dur-from, .dur-to')) { durFromRange(field); return; }
+  if (!e.target.matches('.dur-h, .dur-m')) return;
+  const raw = e.target.value;
+  if (/[^\d]/.test(raw)) { // „1:30“ oder „1,5“ ins Stundenfeld getippt/eingefügt → auf Std/Min verteilen
+    if (e.target.matches('.dur-h') && /^\s*\d+\s*[:,.]\s*\d+\s*$/.test(raw)) {
+      const m = parseDuration(raw);
+      if (m !== null) { durSet(field, m); field.querySelector('.dur-m').focus(); }
+      return;
+    }
+    if (e.target.matches('.dur-h') && /^\s*\d+\s*[:,.]\s*$/.test(raw)) return; // wartet auf die Nachkommastellen
+    e.target.value = raw.replace(/[^\d]/g, '');
+  }
+  const h = +(field.querySelector('.dur-h').value || 0), m = +(field.querySelector('.dur-m').value || 0);
+  durSet(field, h * 60 + m, e.target);
+});
+document.addEventListener('focusin', (e) => { if (e.target.matches?.('.dur-h, .dur-m')) e.target.select(); }); // Überschreiben statt Anhängen
+document.addEventListener('change', (e) => {
+  const field = e.target.closest?.('[data-dur-field]');
+  if (field && e.target.matches('.dur-h, .dur-m')) durSet(field, durOf(field)); // z. B. 90 Min → 1 Std 30 Min
+});
+document.addEventListener('keydown', (e) => {
+  if (!e.target.matches?.('.dur-h, .dur-m') || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  const field = e.target.closest('[data-dur-field]'), dir = e.key === 'ArrowUp' ? 1 : -1;
+  durSet(field, e.target.matches('.dur-h') ? durOf(field) + dir * 60 : durStepBy(durOf(field), dir, e.shiftKey ? 1 : durStepPref()));
+});
+document.addEventListener('wheel', (e) => { // Mausrad über dem (fokussierten) Feld zählt hoch/runter
+  if (!e.target.matches?.('.dur-h, .dur-m') || document.activeElement !== e.target) return;
+  e.preventDefault();
+  const field = e.target.closest('[data-dur-field]'), dir = e.deltaY < 0 ? 1 : -1;
+  durSet(field, e.target.matches('.dur-h') ? durOf(field) + dir * 60 : durStepBy(durOf(field), dir, durStepPref()));
+}, { passive: false });
 function wheelHTML(unit, max, val, label) {
   const items = Array.from({ length: max + 1 }, (_, i) => `<div class="wheel-item" data-v="${i}">${i}</div>`).join('');
   return `<div class="wheel-col"><div class="wheel" data-unit="${unit}" tabindex="0" role="spinbutton" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${val}">
     <div class="wheel-pad"></div>${items}<div class="wheel-pad"></div></div><span class="wheel-unit">${esc(label)}</span></div>`;
 }
-function openDurationWheel(btn) {
-  const wrap = btn.closest('[data-dur]'), host = btn.closest('label') || wrap;
+function openDurationWheel(input) {
+  const host = input.closest('label') || input;
   const open = host.nextElementSibling?.classList.contains('dur-panel');
-  document.querySelectorAll('.dur-panel').forEach((p) => { p.previousElementSibling?.querySelector('.dur-btn')?.setAttribute('aria-expanded', 'false'); p.remove(); });
+  document.querySelectorAll('.dur-panel').forEach((p) => p.remove());
   if (open) return;
-  const min = parseDuration(wrap.querySelector('input').value) || 0;
-  const maxH = +wrap.dataset.maxH || 24;
+  const field = input.closest('[data-dur-field]');
+  const min = durOf(field);
+  const maxH = +field.dataset.maxH || 24;
   const h = Math.min(maxH, Math.floor(min / 60)), m = min % 60;
   const quick = [15, 30, 45, 60, 90, 120];
   host.insertAdjacentHTML('afterend', `<div class="dur-panel">
     <div class="wheels">${wheelHTML('h', maxH, h, tr('Std.'))}${wheelHTML('m', 59, m, tr('Min.'))}<div class="wheel-band" aria-hidden="true"></div></div>
     <div class="dur-quick">${quick.map((q) => `<button type="button" class="chip" data-dur-quick="${q}">${esc(fmtDuration(q))}</button>`).join('')}</div>
   </div>`);
-  btn.setAttribute('aria-expanded', 'true');
   const panel = host.nextElementSibling;
   panel.querySelectorAll('.wheel').forEach((w) => { w.scrollTop = +w.getAttribute('aria-valuenow') * WHEEL_ROW; shadeWheel(w); });
   panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 function shadeWheel(w) {
   const pos = w.scrollTop / WHEEL_ROW;
-  for (const it of w.querySelectorAll('.wheel-item')) {
-    const d = Math.abs(+it.dataset.v - pos);
+  const items = w.querySelectorAll('.wheel-item'), from = Math.max(0, Math.floor(pos) - 5), to = Math.min(items.length - 1, Math.ceil(pos) + 5);
+  for (let i = from; i <= to; i++) { // nur die sichtbaren Zeilen (und ihre Nachbarn) neu schattieren
+    const it = items[i], d = Math.abs(i - pos);
     if (d > 3) { if (it.style.opacity !== '0.15') { it.style.opacity = '0.15'; it.style.transform = ''; } continue; }
     it.style.opacity = String(Math.max(0.15, 1 - d * 0.32));
     it.style.transform = `rotateX(${Math.max(-60, Math.min(60, (+it.dataset.v - pos) * -22))}deg) scale(${1 - Math.min(d, 3) * 0.05})`;
@@ -3368,7 +3461,7 @@ function shadeWheel(w) {
 function wheelCommit(panel) {
   if (!panel?.isConnected) return; // Rad schon geschlossen
   const host = panel.previousElementSibling;
-  const wrap = host.querySelector('[data-dur]') || host;
+  const field = host.querySelector('[data-dur-field]');
   const get = (u) => {
     const w = panel.querySelector(`.wheel[data-unit="${u}"]`);
     let v = Math.max(0, Math.min(+w.getAttribute('aria-valuemax'), Math.round(w.scrollTop / WHEEL_ROW)));
@@ -3376,20 +3469,47 @@ function wheelCommit(panel) {
     w.setAttribute('aria-valuenow', v);
     return v;
   };
-  const min = get('h') * 60 + get('m');
-  wrap.querySelector('input').value = min ? fmtHM(min) : '';
-  const btn = wrap.querySelector('.dur-btn');
-  btn.textContent = min ? fmtDuration(min) : tr('Dauer wählen');
-  btn.classList.toggle('empty', !min);
+  durSet(field, get('h') * 60 + get('m'));
 }
 function setWheel(w, v, smooth = true) {
   w.dataset.target = v; // Zielwert gilt, bis die (sanfte) Bewegung dort angekommen ist
   w.setAttribute('aria-valuenow', v);
   w.scrollTo({ top: v * WHEEL_ROW, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
 }
+// Rad offen: Wischen im Bereich des Rads bewegt nur das Rad, nie die Seite bzw. das Blatt
+document.addEventListener('touchmove', (e) => {
+  if (e.target.closest?.('.dur-panel') && !e.target.closest('.wheel')) e.preventDefault();
+}, { passive: false });
 document.addEventListener('click', (e) => {
-  const btn = e.target.closest('.dur-btn');
-  if (btn) { e.preventDefault(); openDurationWheel(btn); return; }
+  // Tipp außerhalb von Rad und Feld schließt das Rad
+  if (!e.target.closest('.dur-panel, label:has([data-dur-field])')) document.querySelectorAll('.dur-panel').forEach((p) => p.remove());
+  const inp = e.target.closest('input[data-dur]');
+  if (inp) { openDurationWheel(inp); return; }
+  const mode = e.target.closest('[data-dur-mode]');
+  if (mode) { e.preventDefault(); durToggleRange(mode.closest('label').querySelector('[data-dur-field]')); return; }
+  const stepBtn = e.target.closest('[data-dur-step]');
+  if (stepBtn) {
+    e.preventDefault();
+    const field = stepBtn.closest('[data-dur-field]');
+    const dir = +stepBtn.dataset.dir;
+    durSet(field, stepBtn.dataset.durStep === 'h' ? durOf(field) + dir * 60 : durStepBy(durOf(field), dir, e.shiftKey ? 1 : durStepPref()));
+    return;
+  }
+  const size = e.target.closest('[data-dur-size]');
+  if (size) {
+    e.preventDefault();
+    try { localStorage.setItem(DUR_STEP_KEY, size.dataset.durSize); } catch { /* egal */ }
+    document.querySelectorAll('[data-dur-size]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.durSize === size.dataset.durSize)));
+    return;
+  }
+  const set = e.target.closest('[data-dur-set]');
+  if (set) {
+    e.preventDefault();
+    const field = set.closest('label').querySelector('[data-dur-field]');
+    if (field.classList.contains('is-range')) durToggleRange(field); // Schnellwahl = Dauer direkt
+    durSet(field, +set.dataset.durSet);
+    return;
+  }
   const item = e.target.closest('.wheel-item');
   if (item) { setWheel(item.parentElement, +item.dataset.v); wheelCommit(item.closest('.dur-panel')); return; }
   const q = e.target.closest('[data-dur-quick]');
@@ -4331,9 +4451,9 @@ function taskForm(t) {
     fields.push({ name: 'milestoneId', label: tr('Meilenstein'), type: 'select', value: t.milestoneId || '', options: [{ value: '', label: tr('– keiner –') }, ...opts.map((m) => ({ value: m.id, label: m.title }))] });
   }
   if (data.people.length || data.teams.length) fields.push(assigneeField(pid, t.assignees));
-  fields.push({ name: 'repeat', label: tr('Wiederholen'), type: 'select', half: true, value: t.repeat || '',
+  fields.push({ name: 'repeat', label: tr('Wiederholen'), type: 'select', half: COARSE, // PC: Aufwand braucht die volle Breite value: t.repeat || '',
     options: REPEATS.map((r) => ({ value: r.value, label: r.label })), hint: tr('Beim Abhaken entsteht die nächste Aufgabe') });
-  fields.push({ name: 'estimate', label: tr('Geschätzter Aufwand'), type: 'duration', half: true, placeholder: '2:00', maxHours: 99,
+  fields.push({ name: 'estimate', label: tr('Geschätzter Aufwand'), type: 'duration', half: COARSE, placeholder: '2:00', maxHours: 99,
     value: t.estimate ? fmtHM(t.estimate) : '', hint: t.id && taskMinutes(t.id) ? tr('Bisher gebucht: {d}', { d: fmtDuration(taskMinutes(t.id)) }) : tr('Arbeitszeit – wird mit der gebuchten Zeit verglichen') });
   // Planung (optional): Dauer, frühester Start, Vorgänger → Zeitplan & kritischer Pfad
   fields.push({ name: 'duration', label: tr('Dauer (Arbeitstage)'), type: 'number', value: t.duration, placeholder: '1', half: true,
@@ -4411,7 +4531,7 @@ function timeForm(e, { fromTimer = false } = {}) {
     fields: [
       { name: 'projectId', label: tr('Projekt'), type: 'select', options: opts, value: e.projectId },
       { name: 'date', label: tr('Datum'), type: 'date', value: e.date || todayISO(), required: true, half: true },
-      { name: 'minutes', label: tr('Dauer'), type: 'duration', required: true, value: e.minutes ? `${Math.floor(e.minutes / 60)}:${pad(e.minutes % 60)}` : '', half: true },
+      { name: 'minutes', label: tr('Dauer'), type: 'duration', range: true, required: true, value: e.minutes ? `${Math.floor(e.minutes / 60)}:${pad(e.minutes % 60)}` : '', placeholder: '1:30', half: COARSE }, // PC: volle Breite für die Schnellwahl
       { name: 'taskId', label: tr('Aufgabe'), type: 'select', options: timeTaskOptions(e.projectId || opts[0].value, e.taskId), value: e.taskId || '' },
       { name: 'title', label: tr('Titel'), value: e.autoTitle ? '' : e.title,
         placeholder: autoTimeTitle(e.date || todayISO()), hint: tr('Leer lassen = Wochentag und Datum werden als Titel verwendet.') },
