@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-1';
+const APP_VERSION = '2026.12.5-2';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -435,18 +435,27 @@ function startOfWeek(d) {
   return addDays(x, -day);
 }
 
+const fmtDateCache = new Map();
 function fmtDate(iso) {
   if (!iso) return '';
-  return parseISO(iso).toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const key = `${LOCALE}|${iso}`;
+  let out = fmtDateCache.get(key);
+  if (out === undefined) fmtDateCache.set(key, (out = parseISO(iso).toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' })));
+  return out;
 }
 
 /** Automatischer Titel für Zeiteinträge ohne Titel, z. B. „Montag, 16.11.2026“. */
+const autoTitleCache = new Map(); // toLocaleDateString ist teuer – je Sprache und Datum nur einmal formatieren
 function autoTimeTitle(iso) {
   // bewusst ohne andere Helfer – wird schon beim Laden (Migration) aufgerufen
   if (!iso) return '';
+  const key = `${LOCALE}|${iso}`;
+  let out = autoTitleCache.get(key);
+  if (out !== undefined) return out;
   const d = new Date(iso + 'T00:00:00');
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString(LOCALE, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/^(\p{L}+)\s*,?\s*/u, '$1, ');
+  out = Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(LOCALE, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/^(\p{L}+)\s*,?\s*/u, '$1, ');
+  autoTitleCache.set(key, out);
+  return out;
 }
 /** Titel eines Zeiteintrags – automatische Titel (Wochentag, Datum) in der aktuellen Sprache */
 const entryTitle = (e) => (e.autoTitle || !e.title ? autoTimeTitle(e.date) : e.title);
@@ -808,8 +817,19 @@ const ICON_EMOJI = { '📊': 'chart', '🗂️': 'folder', '🗂': 'folder', '�
   '📋': 'note', '🧩': 'layout', '🗄️': 'archive', '🍅': 'tomato' };
 const ICON_KEYS = Object.keys(ICON_EMOJI).sort((a, b) => b.length - a.length);
 const ICON_SEL = '.nav .ico, h1, h2, h3, .btn, .tabs a, .seg-btn, .pop-item, .task-bar-btn, .swipe-act, .cmd-btn, .w-label';
+const ICON_RE = new RegExp(ICON_KEYS.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+const iconNodes = new Map(); // fertige SVG-Knoten je Symbol, werden nur noch geklont
+function iconNode(name) {
+  if (!iconNodes.has(name)) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = iconSVG(name);
+    iconNodes.set(name, tpl.content.firstElementChild);
+  }
+  return iconNodes.get(name).cloneNode(true);
+}
 const iconSVG = (k) => `<svg class="ic${k === 'play' || k === 'stop' ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[k]}</svg>`;
 function iconizeEl(el) {
+  if (!ICON_RE.test(el.textContent)) return; // schneller Vorab-Test: kein Emoji drin
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   let n;
   while ((n = walker.nextNode())) {
@@ -821,7 +841,8 @@ function iconizeEl(el) {
     if (name === 'gear' && el.matches('.nav .ico')) name = 'sliders';
     const rest = t.slice(k.length).replace(/^\uFE0F/, '');
     n.nodeValue = rest.replace(/^ /, '');
-    n.parentNode.insertBefore(document.createRange().createContextualFragment(iconSVG(name) + (rest.startsWith(' ') ? ' ' : '')), n);
+    n.parentNode.insertBefore(iconNode(name), n);
+    if (rest.startsWith(' ')) n.parentNode.insertBefore(document.createTextNode(' '), n);
     return;
   }
 }
@@ -833,7 +854,16 @@ function iconize(root) {
   // 9 · leere Bereiche bekommen ein Symbol
   root.querySelectorAll('.empty:not(.has-ico)').forEach((e) => { e.classList.add('has-ico'); e.insertAdjacentHTML('afterbegin', `<span class="empty-ico">${iconSVG('inbox')}</span>`); });
 }
-new MutationObserver((list) => { for (const m of list) iconize(m.target); }).observe(document.body, { childList: true, subtree: true });
+const ownIconNode = (n) => (n.nodeType === 3 ? !n.nodeValue.trim() : n.matches?.('svg.ic'));
+new MutationObserver((list) => {
+  // eigene Einfügungen (Symbole) nicht erneut durchsuchen, jedes Element nur einmal
+  const done = new Set();
+  for (const m of list) {
+    if (done.has(m.target) || (m.addedNodes.length && [...m.addedNodes].every(ownIconNode))) continue;
+    done.add(m.target);
+    iconize(m.target);
+  }
+}).observe(document.body, { childList: true, subtree: true });
 iconize(document.body);
 
 /* Hinweisleiste unter der Navigation: Import-Erinnerung beim Öffnen bzw. Export-Erinnerung bei ungesicherten Änderungen. */
@@ -1415,7 +1445,7 @@ function renderWidget(id, c, cfg) {
       const ms = data.milestones.filter((m) => !m.done && isMine(m) && getProject(m.projectId)?.status !== 'abgeschlossen' && !getProject(m.projectId)?.archived)
         .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
       return card(`🙋 ${tr('Meine Aufgaben')}`, tasks.length || ms.length ? `<div class="scroll-list">
-          ${tasks.length ? `<ul class="list">${tasks.map((t) => taskItem(t, { showProject: true })).join('')}</ul>` : ''}
+          ${tasks.length ? limitedList('myTasks', tasks, (t) => taskItem(t, { showProject: true })) : ''}
           ${ms.length ? `<div class="list-divider small muted">${tr('Meine Meilensteine ({n})', { n: ms.length })}</div><ul class="list">${ms.map((m) => milestoneItem(m, { showProject: true })).join('')}</ul>` : ''}
         </div>` : `<div class="empty">${tr('Dir ist gerade nichts zugewiesen. 🎉')}</div>`,
         `<span class="small muted">${personAvatar(me)} ${esc(me.name)}</span>`);
@@ -1430,7 +1460,7 @@ function renderWidget(id, c, cfg) {
       return card(tr('👉 Nächste Schritte'), list.length ? `<div class="scroll-list">
           <ul class="list">${list.map((t) => taskItem(t, { showProject: true })).join('')}</ul>
           ${more.length ? `<div class="list-divider small muted">${tr('Weitere offene Aufgaben ({n})', { n: more.length })}</div>
-            <ul class="list">${more.map((t) => taskItem(t, { showProject: true })).join('')}</ul>` : ''}
+            ${limitedList('nextSteps', more, (t) => taskItem(t, { showProject: true }))}` : ''}
         </div>`
         : `<div class="empty">${tr('Keine offenen Aufgaben in aktiven Projekten.<br>Lege für jedes Projekt einen konkreten nächsten Schritt fest.')}</div>`,
         list.length + more.length ? `<span class="small muted">${tr('{n} offen', { n: list.length + more.length })}</span>` : '');
@@ -1604,13 +1634,14 @@ function dayDetails(fromISO) {
   const out = {};
   const add = (date, item) => { if (date && date >= fromISO) (out[date] ||= []).push(item); };
   const proj = (id) => getProject(id) || { name: '–', color: 'var(--muted)' };
-  data.timeEntries.forEach((e) => add(e.date, { p: proj(e.projectId), icon: '⏱️', text: `${fmtDuration(e.minutes)} – ${entryTitle(e)}`, order: 0 }));
+  // erst nach Datum filtern – die Texte nur für die angezeigten Tage bauen
+  data.timeEntries.forEach((e) => e.date >= fromISO && add(e.date, { p: proj(e.projectId), icon: '⏱️', text: `${fmtDuration(e.minutes)} – ${entryTitle(e)}`, order: 0 }));
   data.milestones.filter((m) => m.done).forEach((m) => add(m.doneAt, { p: proj(m.projectId), icon: '🏁', text: tr('Meilenstein erreicht: {title}', { title: m.title }), order: 1 }));
   data.tasks.forEach((t) => {
     if (t.done) add(t.doneAt, { p: proj(t.projectId), icon: '✅', text: t.title, order: 2 });
     (t.subtasks || []).filter((st) => st.done).forEach((st) => add(st.doneAt, { p: proj(t.projectId), icon: '☑', text: `${st.title} (${t.title})`, order: 3 }));
   });
-  data.investments.forEach((i) => add(i.date, { p: proj(i.projectId), icon: '💶', text: `${fmtEUR(i.amount)} – ${i.description}`, order: 4 }));
+  data.investments.forEach((i) => i.date >= fromISO && add(i.date, { p: proj(i.projectId), icon: '💶', text: `${fmtEUR(i.amount)} – ${i.description}`, order: 4 }));
   data.notes.forEach((n) => add(n.date, { p: proj(n.projectId), icon: '📝', text: n.text, order: 5 }));
   for (const k of Object.keys(out)) out[k].sort((x, y) => x.order - y.order);
   return out;
@@ -1936,6 +1967,16 @@ function msMenuHTML(m) {
 }
 const smallScreen = () => window.matchMedia('(max-width: 640px)').matches;
 
+/* Lange Listen: zuerst nur einen Teil zeichnen, „Mehr anzeigen“ lädt weitere nach (bleibt bis zum Neuladen) */
+const LIST_STEP = 30;
+const listLimits = new Map();
+function limitedList(key, items, itemFn) {
+  const n = listLimits.get(key) || LIST_STEP;
+  const rest = items.length - n;
+  return `<ul class="list">${items.slice(0, n).map(itemFn).join('')}</ul>${rest > 0
+    ? `<button type="button" class="btn small ghost show-more" data-action="showMore" data-key="${esc(key)}">${tr('Mehr anzeigen ({n} weitere)', { n: rest })}</button>` : ''}`;
+}
+
 function taskItem(t, { showProject = false } = {}) {
   const p = getProject(t.projectId);
   const ms = t.milestoneId ? data.milestones.find((m) => m.id === t.milestoneId) : null;
@@ -1961,7 +2002,7 @@ function taskItem(t, { showProject = false } = {}) {
         ${t.notes ? `<span>${esc(t.notes)}</span>` : ''}
         ${docChips(data.docs.filter((d) => d.taskId === t.id))}
       </div>
-      ${taskBar(t)}
+      ${selectedTaskId === t.id ? taskBar(t) : ''}
       ${subs.length ? `<ul class="subtasks" data-task="${t.id}">${subs.map((st) => `
         <li class="${st.done ? 'done' : ''}" data-sub="${st.id}">
           ${subs.length > 1 && !t.done ? subGrip() : ''}
@@ -2308,7 +2349,7 @@ function projectTasks(p) {
       return group.length ? `<h3 class="task-group"><span class="badge ${value}">${label}</span> <span class="muted small">${group.length}</span></h3>
         <ul class="list">${group.map((t) => taskItem(t)).join('')}</ul>` : '';
     }).join('') : `<div class="empty">${tr('Keine offenen Aufgaben. 🎉')}</div>`}
-    ${done.length ? `<details class="done-list"><summary>${tr('Erledigt')} (${done.length})</summary><ul class="list">${done.map((t) => taskItem(t)).join('')}</ul></details>` : ''}
+    ${done.length ? `<details class="done-list"><summary>${tr('Erledigt')} (${done.length})</summary>${limitedList(`done:${p.id}`, done, (t) => taskItem(t))}</details>` : ''}
   </section>`;
 }
 
@@ -3267,6 +3308,7 @@ const projectOptions = () => liveProjects()
    ------------------------------------------------------------------------ */
 
 const actions = {
+  showMore({ key }) { listLimits.set(key, (listLimits.get(key) || LIST_STEP) + 100); render(); },
   newProject() { projectForm(); },
   customizeDashboard() { startEdit('dashboard'); },
   quickMenu({ id }) {
@@ -8066,7 +8108,12 @@ document.addEventListener('click', (e) => {
   if (smallScreen()) {
     selectedTaskId = selectedTaskId === id ? null : id;
     document.querySelectorAll('li.task.sel').forEach((x) => x.classList.remove('sel'));
-    if (selectedTaskId) document.querySelectorAll(`li.task[data-rid="${CSS.escape(id)}"]`).forEach((x) => x.classList.add('sel'));
+    if (selectedTaskId) document.querySelectorAll(`li.task[data-rid="${CSS.escape(id)}"]`).forEach((x) => {
+      x.classList.add('sel');
+      // Aktionsknöpfe erst bei Auswahl einfügen (spart bei langen Listen tausende Elemente)
+      const t = x.dataset.row === 'task' && !x.querySelector('.task-bar') && data.tasks.find((y) => y.id === id);
+      if (t) x.querySelector(':scope > .grow > .meta')?.insertAdjacentHTML('afterend', taskBar(t));
+    });
   }
 });
 document.addEventListener('pointercancel', () => { if (kbDrag?.ghost) { kbDrag.ghost.remove(); kbDrag.card.classList.remove('kb-placeholder'); } kbDrag = null; });

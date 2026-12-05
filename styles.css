@@ -2032,3 +2032,6 @@ html.style-glass.proj-tint {
 @media (max-width: 700px) {
   .list li.task:not(.sel) .subtasks .sub-grip { display: none; }
 }
+
+/* Lange Listen: „Mehr anzeigen“ */
+.show-more { display: flex; margin: 8px auto 2px; }

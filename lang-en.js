@@ -1591,4 +1591,5 @@ I18N.en = {
   "Stoppuhr": "Stopwatch",
   "Ziehen zum Verschieben": "Drag to reorder",
   "Unterpunkt verschieben": "Move subtask",
+  "Mehr anzeigen ({n} weitere)": "Show more ({n} more)",
 };

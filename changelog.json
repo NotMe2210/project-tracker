@@ -2,6 +2,20 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-2",
+      "date": "2026-12-05",
+      "de": [
+        "⚡ Schnellerer Wechsel zur Übersicht, besonders bei vielen Aufgaben und Zeiteinträgen (im Test rund 6× schneller)",
+        "⚡ Lange Aufgabenlisten zeigen zuerst 30 Einträge – „Mehr anzeigen“ lädt den Rest nach",
+        "⚡ Die Knöpfe unter einer angetippten Aufgabe (Handy) werden erst beim Antippen erzeugt"
+      ],
+      "en": [
+        "⚡ Switching to the overview is faster, especially with many tasks and time entries (about 6× faster in testing)",
+        "⚡ Long task lists show the first 30 items – “Show more” loads the rest",
+        "⚡ The buttons below a tapped task (phone) are only created when you tap it"
+      ]
+    },
+    {
       "version": "2026.12.5-1",
       "date": "2026-12-05",
       "de": [
