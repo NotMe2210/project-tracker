@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-3';
+const APP_VERSION = '2026.12.5-4';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -33,6 +33,7 @@ const DEFAULT_DATA = {
     pomoLong: 15, // lange Pause
     pomoEvery: 4, // lange Pause nach jedem n-ten Pomodoro
     pomoSound: true,
+    badgeReminder: true, // „1“ am App-Symbol, solange heute keine Zeit erfasst ist
     pomoFruit: 'tomato', // Symbol des Pomodoro-Timers: Lieblingsobst/-gemüse (siehe POMO_FRUITS)
     timerBeep: 15, // Erinnerungston alle … Minuten, solange ein Timer läuft (0 = aus)
     timerSound: 'beep', // Klang, solange ein Timer läuft: beep | file | url | rain | brown (Meer) | pad | birds
@@ -745,6 +746,8 @@ function render() {
     a.classList.toggle('active', a.dataset.nav === nav);
   });
   renderTimer();
+  updateAppBadge();
+  if (r.view === 'einstellungen' && !pushInfo.checked) refreshPush().then(() => { if (parseRoute().view === 'einstellungen') render(); });
 }
 
 /* Nach jedem Zeichnen: Projektfarbe als Akzent, Titel für die Kopfleiste, aktiver Reiter sichtbar,
@@ -2718,7 +2721,7 @@ function renderWeeklyGoalSettings() {
     </form>`;
 }
 
-const SECTION_IDS = ['darstellung', 'uebersicht', 'wochenziel', 'pomodoro', 'erinnerungen', 'erfolge', 'team', 'app', 'sicherung', 'sync'];
+const SECTION_IDS = ['darstellung', 'uebersicht', 'wochenziel', 'pomodoro', 'erinnerungen', 'schnell', 'erfolge', 'team', 'app', 'sicherung', 'sync'];
 
 /* ---------------------------- Installierbare App (PWA) -------------------- */
 let installPrompt = null; // von Chrome/Edge angebotene Installation
@@ -2747,6 +2750,121 @@ function renderAppSettings() {
     <ul class="app-steps">${steps.map(([ico, name, text, mine]) => `<li class="${mine ? 'mine' : ''}"><span>${ico}</span><div><b>${name}</b>${mine ? ` <span class="badge aktiv">${tr('dieses Gerät')}</span>` : ''}<div class="small muted">${text}</div></div></li>`).join('')}</ul>
     <p class="small muted">${tr('Hinweis: Jede installierte App und jeder Browser hat einen eigenen Speicher. Ohne eigenen Server überträgst du die Daten wie gewohnt per Sicherung.')}</p>`;
 }
+
+/* ---- Nicht vergessen: Zähler am App-Symbol, Schnellaktionen, Kurzbefehle-Widget, tägliche Mitteilung ---- */
+const APP_BASE = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const QUICK_LINKS = () => [['time', '⏱️', tr('Zeit erfassen')], ['pomodoro', '🍅', tr('Pomodoro starten')], ['task', '✅', tr('Aufgabe anlegen')], ['note', '📝', tr('Notiz')]];
+
+function renderQuickAccessSettings() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const badgeOk = 'setAppBadge' in navigator;
+  const cfg = pushCfg();
+  const DAYS = Array.from({ length: 7 }, (_, i) => [i + 1, addDays(startOfWeek(new Date()), i).toLocaleDateString(LOCALE, { weekday: 'short' }).replace('.', '')]);
+  const pushBody = !isServerMode()
+    ? `<div class="callout">${tr('Für Mitteilungen zu einer festen Uhrzeit braucht es den eigenen Server (Server-Modus mit <code>api.php</code>) – eine Web-App allein kann sich nicht selbst wecken. Die Einrichtung des Zeitplans steht in der README unter „Tägliche Erinnerung“.')}</div>`
+    : !pushInfo.supported ? `<div class="callout">${ios && !isStandalone() ? tr('Auf iPhone und iPad gehen Mitteilungen nur, wenn Protrac vom Home-Bildschirm aus geöffnet wird (ab iOS 16.4).') : tr('Dieser Browser unterstützt keine Push-Mitteilungen.')}</div>`
+    : `<div class="push-form">
+        <div class="row2">
+          <label>${tr('Uhrzeit')}<input type="time" id="push-time" value="${esc(cfg.time)}"></label>
+          <div><div class="field-label">${tr('An diesen Tagen')}</div>
+            <div class="check-chips push-days">${DAYS.map(([n, l]) => `<label class="chip"><input type="checkbox" class="push-day" value="${n}" ${cfg.days.includes(n) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn primary" data-action="pushEnable">🔔 ${pushInfo.sub ? tr('Änderungen speichern') : tr('Erinnerung einschalten')}</button>
+          ${pushInfo.sub ? `<button type="button" class="btn" data-action="pushTest">${tr('Test senden')}</button>
+            <button type="button" class="btn danger" data-action="pushDisable">${tr('Ausschalten')}</button>` : ''}
+        </div>
+        <p class="small muted qa-note">${pushInfo.sub ? `✔ ${tr('Eingeschaltet für dieses Gerät.')} ` : ''}${tr('Der Server schickt die Mitteilung nur, wenn an diesem Tag noch keine Zeit erfasst ist. Gilt je Gerät – auf jedem Gerät, das erinnert werden soll, einmal einschalten.')}</p>
+      </div>`;
+  return `<div class="qa">
+    <h3>${tr('Zähler am App-Symbol')}</h3>
+    ${settingToggle('badgeReminder', data.settings.badgeReminder !== false, tr('„1“ am App-Symbol, solange heute noch keine Zeit erfasst ist'),
+      badgeOk ? tr('Wird aktualisiert, wann immer Protrac geöffnet ist oder war. Auf iPhone/iPad nur als App vom Home-Bildschirm und mit erlaubten Mitteilungen.') : tr('Dieser Browser kann keinen Zähler am App-Symbol anzeigen – als installierte App (Chrome, Edge, Safari ab macOS Sonoma/iOS 16.4) klappt es.'))}
+    ${badgeOk && perm === 'default' && ios ? `<div class="btn-row"><button type="button" class="btn small" data-action="askNotify">${tr('Mitteilungen erlauben')}</button></div>` : ''}
+
+    <h3>${tr('Tägliche Erinnerung als Mitteilung')}</h3>
+    ${pushBody}
+
+    <h3>${tr('Schnellaktionen am App-Symbol')}</h3>
+    <p class="small muted">${tr('Bei der installierten App: <b>lange auf das App-Symbol drücken</b> (Android) bzw. <b>Rechtsklick</b> auf das Symbol in Taskleiste/Dock (Windows, Mac mit Chrome/Edge) – dann erscheinen <i>Zeit erfassen</i>, <i>Pomodoro starten</i>, <i>Aufgabe anlegen</i> und <i>Notiz</i>. Auf iPhone/iPad gibt es das für Web-Apps nicht – dort hilft das Kurzbefehle-Widget.')}</p>
+
+    <h3>${tr('Widget über die Kurzbefehle-App (iPhone, iPad, Mac)')}</h3>
+    <ol class="small qa-steps">
+      <li>${tr('App <b>Kurzbefehle</b> öffnen › <b>+</b> › <b>Aktion hinzufügen</b> › <b>URL öffnen</b>.')}</li>
+      <li>${tr('Einen der Links unten einsetzen und dem Kurzbefehl einen Namen und ein Symbol geben.')}</li>
+      <li>${tr('Home-Bildschirm (bzw. Mac-Schreibtisch) lange drücken › <b>Bearbeiten</b> › <b>Widget hinzufügen</b> › <b>Kurzbefehle</b> – und die Kurzbefehle auswählen.')}</li>
+    </ol>
+    <ul class="list qa-links">${QUICK_LINKS().map(([k, ico, label]) => `<li><span>${fruitize(ico)}</span><div class="grow"><b>${esc(label)}</b><div class="small muted qa-url">${esc(APP_BASE())}?do=${k}</div></div>
+      <button type="button" class="btn small" data-action="copyLink" data-url="${esc(APP_BASE())}?do=${k}">${tr('Kopieren')}</button></li>`).join('')}</ul>
+    <p class="small muted qa-note">${tr('Hinweis: Kurzbefehle öffnen den Link im Browser, nicht in der installierten App. Ohne eigenen Server hat der Browser einen eigenen Datenspeicher – dann landet der Eintrag dort. Mit Server-Modus ist alles automatisch gleich.')}</p></div>`;
+}
+
+/* Zähler am App-Symbol */
+let lastBadge = null;
+function updateAppBadge() {
+  if (!('setAppBadge' in navigator)) return;
+  const today = todayISO();
+  const want = data.settings.badgeReminder !== false && !data.timer && liveProjects().some((p) => p.status === 'aktiv')
+    && !data.timeEntries.some((e) => e.date === today) ? 1 : 0;
+  if (want === lastBadge) return;
+  lastBadge = want;
+  (want ? navigator.setAppBadge(want) : navigator.clearAppBadge()).catch(() => {});
+}
+setInterval(updateAppBadge, 10 * 60 * 1000); // Tageswechsel
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { lastBadge = null; updateAppBadge(); } });
+
+/* Tägliche Mitteilung (Web-Push über den eigenen Server) – Einstellungen gelten je Gerät */
+const PUSH_KEY = 'projekttracker.ui.push';
+const pushInfo = { supported: false, sub: null, checked: false };
+function pushCfg() {
+  let c = null;
+  try { c = JSON.parse(localStorage.getItem(PUSH_KEY) || 'null'); } catch { /* Standard */ }
+  return { time: c?.time || '18:00', days: Array.isArray(c?.days) && c.days.length ? c.days : [1, 2, 3, 4, 5] };
+}
+async function refreshPush() {
+  pushInfo.checked = true;
+  pushInfo.supported = isServerMode() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  pushInfo.sub = null;
+  if (!pushInfo.supported) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    pushInfo.sub = reg ? await reg.pushManager.getSubscription() : null;
+    if (pushInfo.sub) await savePushText();
+  } catch { /* ignorieren */ }
+}
+/** Text der Mitteilung für den Service Worker hinterlegen (in der aktuellen Sprache) */
+async function savePushText() {
+  const msg = { title: BRAND, body: tr('Heute schon etwas eingetragen? Ein kurzer Eintrag hält dich auf Kurs.'), url: './?do=time' };
+  try { await (await caches.open('protrac-push')).put('./__push-msg', new Response(JSON.stringify(msg), { headers: { 'Content-Type': 'application/json' } })); } catch { /* ignorieren */ }
+}
+const b64ToBytes = (b64) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+
+/* Schnellaktionen (Manifest „shortcuts“, Kurzbefehle, Klick auf die Mitteilung): ?do=time|pomodoro|task|note */
+function runQuickAction(what, tries = 0) {
+  if (!what) return;
+  if (isLocked() || (isServerMode() && !server.checked)) { if (tries < 60) setTimeout(() => runQuickAction(what, tries + 1), 1000); return; }
+  if ($('#modal').open) $('#modal').close();
+  const pid = defaultQuickProject();
+  if (what === 'task') return actions.quickAdd();
+  if (!pid) return toast(tr('Lege zuerst ein Projekt an.'));
+  if (what === 'time') return actions.addTime({ id: pid });
+  if (what === 'note') return actions.addNote({ id: pid });
+  if (what === 'pomodoro') {
+    if (data.timer) { location.hash = `#/projekt/${data.timer.projectId}`; return; }
+    location.hash = `#/projekt/${pid}`;
+    return actions.startPomodoro({ id: pid });
+  }
+}
+function takeQuickParam(url = location.href) {
+  const u = new URL(url);
+  const what = u.searchParams.get('do');
+  if (!what) return null;
+  if (url === location.href) { u.searchParams.delete('do'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+  return what;
+}
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'do') runQuickAction(new URL(e.data.url).searchParams.get('do')); });
 
 /** Ein-/Aus-Schalter für eine Einstellung (wird sofort gespeichert) */
 function settingToggle(key, on, label, hint) {
@@ -2863,6 +2981,11 @@ function renderSettings() {
     ${settingsSection('erinnerungen', '😴', tr('Erinnerungen bei eingeschlafenen Projekten'),
       set.remindersOn === false ? `<span class="badge">${tr('Ausgeschaltet')}</span>` : `${tr('nach {n} Tagen', { n: esc(set.staleDays) })} · ${trp(texts.length, '{n} Text', '{n} Texte')}`,
       renderReminderSettings())}
+
+    ${settingsSection('schnell', '🔔', tr('Nicht vergessen: Erinnerung & Schnellzugriff'),
+      [data.settings.badgeReminder !== false && 'setAppBadge' in navigator ? tr('Zähler am App-Symbol') : '', pushInfo.sub ? tr('tägliche Mitteilung um {t}', { t: pushCfg().time }) : '']
+        .filter(Boolean).join(' · ') || tr('Zähler am App-Symbol, Schnellaktionen, Widget, tägliche Mitteilung'),
+      renderQuickAccessSettings())}
 
     ${settingsSection('team', '👥', tr('Team & Personen'),
       data.people.length || data.teams.length ? `${trp(data.people.length, '{n} Person', '{n} Personen')} · ${trp(data.teams.length, '{n} Team', '{n} Teams')}${currentPerson() ? ` · ${tr('ich')}: ${esc(currentPerson().name)}` : ''}`
@@ -3472,6 +3595,48 @@ const actions = {
     if (location.protocol === 'file:') toast(tr('Lokal geöffnet – Updates gibt es nur in der Online-Version.'));
     else if (v === null) toast(tr('Update-Prüfung nicht möglich (offline?).'), 'error');
     else if (v === APP_VERSION) toast(tr('Du hast die neueste Version ({v}) ✔ – frisch veröffentlichte Änderungen brauchen 1–2 Minuten, bis sie hier ankommen.', { v: APP_VERSION }));
+  },
+  copyLink({ url }) {
+    navigator.clipboard?.writeText(url).then(() => toast(tr('Link kopiert'))).catch(() => prompt(tr('Link kopieren:'), url));
+  },
+  async pushEnable() {
+    const time = $('#push-time')?.value || '18:00';
+    const days = [...document.querySelectorAll('.push-day:checked')].map((x) => Number(x.value));
+    if (!days.length) return toast(tr('Bitte mindestens einen Tag wählen.'));
+    try { localStorage.setItem(PUSH_KEY, JSON.stringify({ time, days })); } catch { /* ignorieren */ }
+    try {
+      if (Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') return toast(tr('Mitteilungen sind nicht erlaubt – bitte in den Einstellungen des Geräts bzw. Browsers erlauben.'));
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const k = await api('push-key');
+        if (!k.ok) return toast(apiMessage(k.json, k.status));
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(k.json.key) });
+      }
+      await savePushText();
+      const r = await api('push-subscribe', { method: 'POST', body: { endpoint: sub.endpoint, time, days, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, device: deviceLabel() } });
+      if (!r.ok) return toast(apiMessage(r.json, r.status));
+      toast(tr('🔔 Tägliche Erinnerung um {t} eingeschaltet', { t: time }));
+    } catch (err) {
+      toast(tr('Mitteilungen konnten nicht eingeschaltet werden: {msg}', { msg: err?.message || err }));
+    }
+    await refreshPush();
+    render();
+  },
+  async pushDisable() {
+    const sub = pushInfo.sub;
+    if (sub) {
+      await api('push-unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }).catch(() => {});
+      await sub.unsubscribe().catch(() => {});
+    }
+    toast(tr('Tägliche Erinnerung ausgeschaltet'));
+    await refreshPush();
+    render();
+  },
+  async pushTest() {
+    if (!pushInfo.sub) return;
+    const r = await api('push-test', { method: 'POST', body: { endpoint: pushInfo.sub.endpoint } });
+    toast(r.ok ? tr('Test gesendet – die Mitteilung sollte gleich erscheinen.') : tr('Senden fehlgeschlagen (Push-Dienst antwortet mit {status}).', { status: r.json?.status ?? r.status }));
   },
   askNotify() {
     if (!('Notification' in window)) return;
@@ -9114,8 +9279,10 @@ function applyLanguage() {
 // Gerätesprache geändert (z. B. in den Systemeinstellungen) → bei „Automatisch“ übernehmen
 window.addEventListener('languagechange', () => render());
 
+const startAction = takeQuickParam();
 render();
 initServer();
+if (startAction) setTimeout(() => runQuickAction(startAction), 300);
 initFolderBackup();
 loadMusicFile();
 setTimeout(checkWhatsNew, 800);

@@ -30,5 +30,55 @@
   "description": "Protrac – persönlicher Projekttracker für Zeit, Investitionen, Meilensteine und Aufgaben.",
   "categories": [
     "productivity"
+  ],
+  "shortcuts": [
+    {
+      "name": "Zeit erfassen",
+      "short_name": "Zeit",
+      "url": "./?do=time",
+      "icons": [
+        {
+          "src": "icon-180.png",
+          "sizes": "180x180",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Pomodoro starten",
+      "short_name": "Pomodoro",
+      "url": "./?do=pomodoro",
+      "icons": [
+        {
+          "src": "icon-180.png",
+          "sizes": "180x180",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Aufgabe anlegen",
+      "short_name": "Aufgabe",
+      "url": "./?do=task",
+      "icons": [
+        {
+          "src": "icon-180.png",
+          "sizes": "180x180",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Notiz",
+      "short_name": "Notiz",
+      "url": "./?do=note",
+      "icons": [
+        {
+          "src": "icon-180.png",
+          "sizes": "180x180",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

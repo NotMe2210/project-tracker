@@ -2047,3 +2047,16 @@ html.style-glass.proj-tint {
 .fruit-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent); }
 html.style-glass .fruit-btn { background: var(--lg-glass-soft); border-color: var(--lg-edge-dim); border-radius: 999px; }
 html.style-glass .fruit-btn.active { background: color-mix(in srgb, var(--primary) 18%, transparent); border-color: var(--primary); }
+
+/* Nicht vergessen: Erinnerung & Schnellzugriff */
+.settings-section .qa-steps { margin: 4px 0 10px; padding-left: 20px; display: grid; gap: 4px; }
+.qa-links li > span:first-child { font-size: 1.1rem; }
+.qa-url { overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .75rem; }
+.push-days .chip { gap: 4px; }
+.push-form .row2 { align-items: start; }
+.qa h3 { margin: 20px 0 8px; }
+.qa > h3:first-child { margin-top: 4px; }
+.qa .qa-note { margin: 8px 0 0; }
+.push-form .row2 > label { display: grid; gap: 4px; max-width: 180px; font-size: .9rem; }
+.push-form .field-label { font-size: .9rem; margin-bottom: 4px; }
+.push-form .btn-row { margin-top: 12px; }

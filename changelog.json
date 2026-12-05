@@ -2,6 +2,22 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-4",
+      "date": "2026-12-05",
+      "de": [
+        "🔔 Neu unter Einstellungen › „Nicht vergessen“: eine „1“ am App-Symbol, solange heute noch keine Zeit erfasst ist",
+        "⚡ Schnellaktionen am App-Symbol (langes Drücken bzw. Rechtsklick): Zeit erfassen, Pomodoro starten, Aufgabe anlegen, Notiz",
+        "📱 Anleitung und Links für ein Kurzbefehle-Widget auf iPhone, iPad und Mac",
+        "🔔 Mit eigenem Server: tägliche Erinnerung als Mitteilung zur gewählten Uhrzeit, nur wenn an dem Tag noch nichts erfasst ist"
+      ],
+      "en": [
+        "🔔 New under Settings › “Don't forget”: a “1” on the app icon while no time has been logged today",
+        "⚡ Quick actions on the app icon (long-press or right-click): track time, start pomodoro, add task, note",
+        "📱 Guide and links for a Shortcuts widget on iPhone, iPad and Mac",
+        "🔔 With your own server: a daily reminder notification at your chosen time, only if nothing has been logged that day"
+      ]
+    },
+    {
       "version": "2026.12.5-3",
       "date": "2026-12-05",
       "de": [
