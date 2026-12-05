@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-4';
+const APP_VERSION = '2026.12.5-5';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -376,6 +376,25 @@ function applyGlass(settings = data.settings) {
   root.style.setProperty('--lg-ad', f(ad));
   root.style.setProperty('--lg-ads', f(Math.min(0.97, ad + 0.22)));
 }
+/* iPhone/iPad-App vom Home-Bildschirm: Seit iOS 26 legt das System eine Weichzeichner-Kante über die
+   obersten ~25 pt der Seite (lässt sich nicht abschalten). Darunter darf daher nur einfarbige Fläche liegen. */
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if (IS_IOS && (navigator.standalone || matchMedia('(display-mode: standalone)').matches)) document.documentElement.classList.add('ios-app');
+/** Farbe für Statusleiste und den Streifen darunter – passend zum oberen Seitenrand (Projektfarbe, Akzent) */
+function updateTopColor() {
+  const root = document.documentElement;
+  const dark = isDarkTheme(data.settings.theme || 'system');
+  const glass = root.classList.contains('style-glass');
+  const page = glass ? (dark ? '#0b0d14' : '#eef1f8') : (dark ? '#181c25' : '#ffffff');
+  const proj = root.style.getPropertyValue('--proj').trim();
+  const primary = root.style.getPropertyValue('--primary').trim();
+  let col = page;
+  if (glass && hexToRgb(proj)) col = mixColor(page, proj, dark ? 0.26 : 0.3);
+  else if (glass && hexToRgb(primary)) col = mixColor(page, primary, dark ? 0.1 : 0.08);
+  root.style.setProperty('--top-col', col);
+  if (IS_IOS) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', col);
+}
+
 function applyTheme(settings = data.settings) {
   const root = document.documentElement;
   const theme = settings.theme || 'system';
@@ -408,6 +427,7 @@ function applyTheme(settings = data.settings) {
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   applyGlass(settings);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#181c25' : primary);
+  updateTopColor();
 }
 darkQuery.addEventListener?.('change', () => applyTheme());
 
@@ -758,6 +778,7 @@ function afterRender(r) {
   const root = document.documentElement;
   root.classList.toggle('proj-tint', !!p);
   if (p) root.style.setProperty('--proj', p.color || 'var(--primary)'); else root.style.removeProperty('--proj');
+  updateTopColor();
   const ct = $('#compact-title');
   if (ct) ct.textContent = $('#app h1')?.textContent.trim() || '';
   const at = $('#app .tabs a.active');
