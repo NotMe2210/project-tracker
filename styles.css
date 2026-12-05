@@ -2152,39 +2152,33 @@ html.tile-mode #top-edge { display: none; }
 html.tile-pip body { margin: 0; padding: 10px !important; }
 
 /* ==== Dauer per Rad ==== */
-.dur { display: block; }
-.dur-btn {
-  display: block; width: 100%; text-align: left; font: inherit; cursor: pointer; padding: 8px 10px; min-height: 40px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text);
-}
-.dur-btn.empty { color: var(--muted); }
-.dur-btn[aria-expanded="true"] { outline: 2px solid var(--primary); outline-offset: -1px; }
-html.style-glass .dur-btn { background-color: var(--lg-glass); border-color: var(--lg-edge-dim); border-radius: 999px; padding-inline: 14px; }
-.dur-panel { grid-column: 1 / -1; padding: 6px 0 10px; }
-.wheels { position: relative; display: flex; justify-content: center; gap: 8px; perspective: 600px; }
-.wheel-col { display: flex; align-items: center; gap: 4px; }
+/* Am PC ein normales Textfeld (1:30, 1,5, 45 min). Auf Touch-Geräten öffnet ein Tipp darunter das Rad. */
+input[data-dur][readonly] { cursor: pointer; caret-color: transparent; }
+.dur-panel { grid-column: 1 / -1; padding: 6px 0 10px; touch-action: none; overscroll-behavior: contain; }
+.wheels { position: relative; display: flex; gap: 0; perspective: 600px; }
+/* Jede Spalte ist über ihre ganze Breite griffig – nicht nur auf den Ziffern */
+.wheel-col { position: relative; flex: 1 1 0; min-width: 0; }
 .wheel {
-  height: 180px; width: 64px; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain;
+  height: 200px; width: 100%; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; touch-action: pan-y;
   scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
-  transform-style: preserve-3d; outline: none; position: relative; z-index: 1;
+  transform-style: preserve-3d; outline: none; position: relative; z-index: 1; contain: paint;
 }
 .wheel::-webkit-scrollbar { display: none; }
 .wheel:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); border-radius: 10px; }
-.wheel-pad { height: 72px; }
+.wheel-pad { height: 82px; }
 .wheel-item {
-  height: 36px; line-height: 36px; text-align: right; padding-right: 10px; scroll-snap-align: center;
+  height: 36px; line-height: 36px; text-align: right; padding-right: calc(50% + 4px); scroll-snap-align: center;
   font-size: 1.35rem; font-variant-numeric: tabular-nums; color: var(--text); cursor: pointer; user-select: none; -webkit-user-select: none;
   backface-visibility: hidden;
 }
-.wheel-unit { position: relative; z-index: 1; font-weight: 600; font-size: .95rem; width: 3.2em; color: var(--text); }
-.wheel-band { position: absolute; left: 8px; right: 8px; top: 72px; height: 36px; border-radius: 10px; background: var(--surface-2); pointer-events: none; z-index: 0; }
+.wheel-unit { position: absolute; z-index: 2; top: 82px; left: calc(50% + 8px); line-height: 36px; font-weight: 600; font-size: .95rem; color: var(--text); pointer-events: none; }
+.wheel-band { position: absolute; left: 8px; right: 8px; top: 82px; height: 36px; border-radius: 10px; background: var(--surface-2); pointer-events: none; z-index: 0; }
 html.style-glass .wheel-band { background: var(--lg-glass-strong, var(--surface-2)); box-shadow: inset 0 1px 0 var(--lg-edge-dim); }
 .dur-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
 .dur-quick .chip { font-size: .8rem; padding: 4px 10px; }
 @media (max-width: 640px) {
-  .sheet-form .fi > .dur { grid-column: 2; grid-row: 1; }
-  .sheet-form .fi .dur-btn { width: auto; min-height: 34px; padding: 6px 12px; border: 0; border-radius: 8px; background: var(--sh-field); color: var(--primary); text-align: center; }
-  .sheet-form .fi .dur-btn.empty { color: var(--muted); }
+  .sheet-form .fi > input[data-dur] { width: 7.5em; background: var(--sh-field); color: var(--primary); padding: 6px 10px; text-align: center; }
+  .sheet-form .fi > input[data-dur]::placeholder { color: var(--muted); }
   .sheet-form .dur-panel { background: var(--sh-group); padding: 4px 0 12px; }
   .sheet-form .fgroup > .dur-panel, .sheet-form .fcell > .dur-panel { position: relative; }
   .sheet-form .fgroup .dur-panel::before { content: ''; position: absolute; top: 0; left: 14px; right: 0; border-top: 1px solid var(--sh-line); }

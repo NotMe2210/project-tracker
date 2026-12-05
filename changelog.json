@@ -2,6 +2,20 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-15",
+      "date": "2026-12-05",
+      "de": [
+        "⌨️ Dauer am PC wieder direkt tippen (1:30, 1,5 oder 45 min) – das Rad erscheint nur noch auf Touch-Geräten; das Formular ändert seine Größe beim Eintragen nicht mehr",
+        "📱 Zeitrad am Handy: Jede Spalte ist über ihre ganze Breite griffig, und solange das Rad offen ist, scrollt in diesem Bereich nicht mehr die Seite mit; ein Tipp daneben schließt es",
+        "🧹 Das überflüssige Symbol im leeren Dauer-Feld ist weg"
+      ],
+      "en": [
+        "⌨️ On a computer the duration is typed again (1:30, 1.5 or 45 min) – the wheel only appears on touch devices; the form no longer changes size while you enter it",
+        "📱 Duration wheel on phones: each column responds across its full width, and while the wheel is open the page no longer scrolls in that area; tapping elsewhere closes it",
+        "🧹 Removed the needless icon in the empty duration field"
+      ]
+    },
+    {
       "version": "2026.12.5-14",
       "date": "2026-12-05",
       "de": [

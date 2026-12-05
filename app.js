@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-14';
+const APP_VERSION = '2026.12.5-15';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -3326,40 +3326,40 @@ function fieldHTML(f) {
 
 /* ---- Dauer per Rad (wie Timer/Wecker unter iOS): Stunden und Minuten getrennt drehen ---- */
 const WHEEL_ROW = 36; // Höhe einer Zeile im Rad (px)
+const COARSE = matchMedia('(pointer: coarse)').matches; // Finger statt Maus: Dauer per Rad
 function durationFieldHTML(id, f, v) {
   const min = parseDuration(v) || 0;
-  return `<span class="dur" data-dur data-max-h="${f.maxHours || 24}">
-    <input type="hidden" name="${f.name}" value="${min ? fmtHM(min) : ''}">
-    <button type="button" class="dur-btn ${min ? '' : 'empty'}" id="${id}" aria-expanded="false">${min ? esc(fmtDuration(min)) : esc(tr('Dauer wählen'))}</button>
-  </span>`;
+  // Am PC wird getippt (1:30, 1,5, 45 min); auf Touch-Geräten öffnet ein Tipp das Rad (ohne Bildschirmtastatur)
+  return `<input id="${id}" type="text" name="${f.name}" value="${min ? fmtHM(min) : esc(v || '')}" ${f.required ? 'required' : ''}
+    placeholder="${esc(f.placeholder || '1:30')}" autocomplete="off" data-dur data-max-h="${f.maxHours || 24}" ${COARSE ? 'readonly inputmode="none"' : ''}>`;
 }
 function wheelHTML(unit, max, val, label) {
   const items = Array.from({ length: max + 1 }, (_, i) => `<div class="wheel-item" data-v="${i}">${i}</div>`).join('');
   return `<div class="wheel-col"><div class="wheel" data-unit="${unit}" tabindex="0" role="spinbutton" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${val}">
     <div class="wheel-pad"></div>${items}<div class="wheel-pad"></div></div><span class="wheel-unit">${esc(label)}</span></div>`;
 }
-function openDurationWheel(btn) {
-  const wrap = btn.closest('[data-dur]'), host = btn.closest('label') || wrap;
+function openDurationWheel(input) {
+  const host = input.closest('label') || input;
   const open = host.nextElementSibling?.classList.contains('dur-panel');
-  document.querySelectorAll('.dur-panel').forEach((p) => { p.previousElementSibling?.querySelector('.dur-btn')?.setAttribute('aria-expanded', 'false'); p.remove(); });
+  document.querySelectorAll('.dur-panel').forEach((p) => p.remove());
   if (open) return;
-  const min = parseDuration(wrap.querySelector('input').value) || 0;
-  const maxH = +wrap.dataset.maxH || 24;
+  const min = parseDuration(input.value) || 0;
+  const maxH = +input.dataset.maxH || 24;
   const h = Math.min(maxH, Math.floor(min / 60)), m = min % 60;
   const quick = [15, 30, 45, 60, 90, 120];
   host.insertAdjacentHTML('afterend', `<div class="dur-panel">
     <div class="wheels">${wheelHTML('h', maxH, h, tr('Std.'))}${wheelHTML('m', 59, m, tr('Min.'))}<div class="wheel-band" aria-hidden="true"></div></div>
     <div class="dur-quick">${quick.map((q) => `<button type="button" class="chip" data-dur-quick="${q}">${esc(fmtDuration(q))}</button>`).join('')}</div>
   </div>`);
-  btn.setAttribute('aria-expanded', 'true');
   const panel = host.nextElementSibling;
   panel.querySelectorAll('.wheel').forEach((w) => { w.scrollTop = +w.getAttribute('aria-valuenow') * WHEEL_ROW; shadeWheel(w); });
   panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 function shadeWheel(w) {
   const pos = w.scrollTop / WHEEL_ROW;
-  for (const it of w.querySelectorAll('.wheel-item')) {
-    const d = Math.abs(+it.dataset.v - pos);
+  const items = w.querySelectorAll('.wheel-item'), from = Math.max(0, Math.floor(pos) - 5), to = Math.min(items.length - 1, Math.ceil(pos) + 5);
+  for (let i = from; i <= to; i++) { // nur die sichtbaren Zeilen (und ihre Nachbarn) neu schattieren
+    const it = items[i], d = Math.abs(i - pos);
     if (d > 3) { if (it.style.opacity !== '0.15') { it.style.opacity = '0.15'; it.style.transform = ''; } continue; }
     it.style.opacity = String(Math.max(0.15, 1 - d * 0.32));
     it.style.transform = `rotateX(${Math.max(-60, Math.min(60, (+it.dataset.v - pos) * -22))}deg) scale(${1 - Math.min(d, 3) * 0.05})`;
@@ -3368,7 +3368,7 @@ function shadeWheel(w) {
 function wheelCommit(panel) {
   if (!panel?.isConnected) return; // Rad schon geschlossen
   const host = panel.previousElementSibling;
-  const wrap = host.querySelector('[data-dur]') || host;
+  const input = host.matches('[data-dur]') ? host : host.querySelector('[data-dur]');
   const get = (u) => {
     const w = panel.querySelector(`.wheel[data-unit="${u}"]`);
     let v = Math.max(0, Math.min(+w.getAttribute('aria-valuemax'), Math.round(w.scrollTop / WHEEL_ROW)));
@@ -3377,19 +3377,22 @@ function wheelCommit(panel) {
     return v;
   };
   const min = get('h') * 60 + get('m');
-  wrap.querySelector('input').value = min ? fmtHM(min) : '';
-  const btn = wrap.querySelector('.dur-btn');
-  btn.textContent = min ? fmtDuration(min) : tr('Dauer wählen');
-  btn.classList.toggle('empty', !min);
+  input.value = min ? fmtHM(min) : '';
 }
 function setWheel(w, v, smooth = true) {
   w.dataset.target = v; // Zielwert gilt, bis die (sanfte) Bewegung dort angekommen ist
   w.setAttribute('aria-valuenow', v);
   w.scrollTo({ top: v * WHEEL_ROW, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
 }
+// Rad offen: Wischen im Bereich des Rads bewegt nur das Rad, nie die Seite bzw. das Blatt
+document.addEventListener('touchmove', (e) => {
+  if (e.target.closest?.('.dur-panel') && !e.target.closest('.wheel')) e.preventDefault();
+}, { passive: false });
 document.addEventListener('click', (e) => {
-  const btn = e.target.closest('.dur-btn');
-  if (btn) { e.preventDefault(); openDurationWheel(btn); return; }
+  // Tipp außerhalb von Rad und Feld schließt das Rad
+  if (!e.target.closest('.dur-panel, input[data-dur], label:has(input[data-dur])')) document.querySelectorAll('.dur-panel').forEach((p) => p.remove());
+  const inp = e.target.closest('input[data-dur]');
+  if (inp) { if (COARSE) openDurationWheel(inp); return; }
   const item = e.target.closest('.wheel-item');
   if (item) { setWheel(item.parentElement, +item.dataset.v); wheelCommit(item.closest('.dur-panel')); return; }
   const q = e.target.closest('[data-dur-quick]');
@@ -4334,7 +4337,7 @@ function taskForm(t) {
   fields.push({ name: 'repeat', label: tr('Wiederholen'), type: 'select', half: true, value: t.repeat || '',
     options: REPEATS.map((r) => ({ value: r.value, label: r.label })), hint: tr('Beim Abhaken entsteht die nächste Aufgabe') });
   fields.push({ name: 'estimate', label: tr('Geschätzter Aufwand'), type: 'duration', half: true, placeholder: '2:00', maxHours: 99,
-    value: t.estimate ? fmtHM(t.estimate) : '', hint: t.id && taskMinutes(t.id) ? tr('Bisher gebucht: {d}', { d: fmtDuration(taskMinutes(t.id)) }) : tr('Arbeitszeit – wird mit der gebuchten Zeit verglichen') });
+    value: t.estimate ? fmtHM(t.estimate) : '', hint: t.id && taskMinutes(t.id) ? tr('Bisher gebucht: {d}', { d: fmtDuration(taskMinutes(t.id)) }) : COARSE ? tr('Arbeitszeit – wird mit der gebuchten Zeit verglichen') : tr('Arbeitszeit, z. B. 2:00 oder 90 min – wird mit der gebuchten Zeit verglichen') });
   // Planung (optional): Dauer, frühester Start, Vorgänger → Zeitplan & kritischer Pfad
   fields.push({ name: 'duration', label: tr('Dauer (Arbeitstage)'), type: 'number', value: t.duration, placeholder: '1', half: true,
     hint: tr('Für Zeitplan & kritischen Pfad – leer = 1 Tag') });
@@ -4411,7 +4414,7 @@ function timeForm(e, { fromTimer = false } = {}) {
     fields: [
       { name: 'projectId', label: tr('Projekt'), type: 'select', options: opts, value: e.projectId },
       { name: 'date', label: tr('Datum'), type: 'date', value: e.date || todayISO(), required: true, half: true },
-      { name: 'minutes', label: tr('Dauer'), type: 'duration', required: true, value: e.minutes ? `${Math.floor(e.minutes / 60)}:${pad(e.minutes % 60)}` : '', half: true },
+      { name: 'minutes', label: tr('Dauer'), type: 'duration', required: true, value: e.minutes ? `${Math.floor(e.minutes / 60)}:${pad(e.minutes % 60)}` : '', placeholder: '1:30', hint: COARSE ? '' : tr('z. B. 1:30, 1,5 oder 45 min'), half: true }, // Touch: Rad statt Tippen
       { name: 'taskId', label: tr('Aufgabe'), type: 'select', options: timeTaskOptions(e.projectId || opts[0].value, e.taskId), value: e.taskId || '' },
       { name: 'title', label: tr('Titel'), value: e.autoTitle ? '' : e.title,
         placeholder: autoTimeTitle(e.date || todayISO()), hint: tr('Leer lassen = Wochentag und Datum werden als Titel verwendet.') },
