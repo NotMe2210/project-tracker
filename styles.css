@@ -2066,6 +2066,7 @@ html.style-glass .fruit-btn.active { background: color-mix(in srgb, var(--primar
    Statusleiste (--top-col, aus Projekt-/Akzentfarbe), und Kopfleiste und Blätter beginnen erst darunter.
    So verwischt weder der Titel noch scheint dunkler Inhalt in die Statusleiste. */
 html { --ios-edge: 0px; }
+#top-edge { display: none; }
 html.ios-app { --ios-edge: 22px; background-color: var(--top-col, var(--bg)); }
 @media (max-width: 640px) {
   html.ios-app .topbar { padding-top: calc(8px + env(safe-area-inset-top) + var(--ios-edge)); }
@@ -2075,9 +2076,14 @@ html.ios-app { --ios-edge: 22px; background-color: var(--top-col, var(--bg)); }
     top: calc(env(safe-area-inset-top) + var(--ios-edge) + 6px);
     margin-top: calc(env(safe-area-inset-top) + var(--ios-edge) + 6px); padding-top: 6px;
   }
-  html.ios-app.style-glass body::before {
-    height: calc(env(safe-area-inset-top) + var(--ios-edge) + 20px);
-    background: var(--top-col);
-    -webkit-mask-image: linear-gradient(#000 calc(100% - 14px), transparent); mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  /* WebKit füllt den Bereich hinter der Statusleiste nur mit einer festen Farbe, wenn oben in der Mitte
+     ein echtes Element liegt: position fixed/sticky, ≥ 90 % breit, deckende background-color, kein Weichzeichner.
+     Sonst scheint gescrollter Inhalt verwischt durch. */
+  html.ios-app #top-edge {
+    /* bewusst ohne pointer-events: none – iOS findet das Element per Treffertest; es reicht nur bis zur Statusleisten-Kante */
+    display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 9;
+    height: calc(env(safe-area-inset-top) + var(--ios-edge)); background-color: var(--top-col);
   }
+  html.ios-app #top-edge::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12px; pointer-events: none; background: linear-gradient(var(--top-col), transparent); }
+  html.ios-app.style-glass body::before { display: none; }
 }
