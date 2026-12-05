@@ -2,6 +2,16 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-6",
+      "date": "2026-12-05",
+      "de": [
+        "📱 iPhone-App (iOS 26): Hinter der Statusleiste scheinen beim Scrollen keine Inhalte mehr verschwommen durch – ganz oben liegt jetzt eine feste, deckende Fläche in der Seitenfarbe, die iOS als Hintergrund der Statusleiste übernimmt"
+      ],
+      "en": [
+        "📱 iPhone app (iOS 26): content no longer shows through blurred behind the status bar while scrolling – a solid strip in the page colour now sits at the very top, which iOS uses as the status bar background"
+      ]
+    },
+    {
       "version": "2026.12.5-5",
       "date": "2026-12-05",
       "de": [
