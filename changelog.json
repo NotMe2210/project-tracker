@@ -2,6 +2,46 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-12",
+      "date": "2026-12-05",
+      "de": [
+        "🪟 Übersicht: Jede Kachel (z. B. „Nächste Schritte“) lässt sich über den Knopf oben rechts als eigenes Fenster lösen – in Chrome und Edge schwebt es über allen Programmen, in anderen Browsern öffnet sich ein schlankes Fenster nur mit dieser Kachel. Abhaken und Co. funktionieren dort direkt, beide Fenster bleiben abgeglichen"
+      ],
+      "en": [
+        "🪟 Overview: every tile (e.g. “Next steps”) can be popped out as its own window via the button at the top right – in Chrome and Edge it floats above all other programs, in other browsers a slim window with just that tile opens. Checking off tasks etc. works right there, and both windows stay in sync"
+      ]
+    },
+    {
+      "version": "2026.12.5-11",
+      "date": "2026-12-05",
+      "de": [
+        "🗂️ Projekte: Bei genug Platz stehen die Filter wieder als einzelne Pillen da – erst wenn sie mit den Ansichtsknöpfen nicht mehr in eine Zeile passen, wird daraus das Drop-down-Menü"
+      ],
+      "en": [
+        "🗂️ Projects: with enough room the filters show as individual pills again – only when they no longer fit on one line with the view buttons do they turn into the drop-down menu"
+      ]
+    },
+    {
+      "version": "2026.12.5-10",
+      "date": "2026-12-05",
+      "de": [
+        "🗂️ Projekte: Die Filter (Alle, Status, Archiv) stecken jetzt in einem Drop-down-Menü, das mit den Ansichtsknöpfen in einer Pille liegt – spart Platz"
+      ],
+      "en": [
+        "🗂️ Projects: the filters (All, status, archive) now live in a drop-down menu that shares one pill with the view buttons – saves space"
+      ]
+    },
+    {
+      "version": "2026.12.5-9",
+      "date": "2026-12-05",
+      "de": [
+        "📱 Glas-Stil auf dem Handy: Beim Scrollen verschwinden Inhalte an der Unterkante der Kopfleiste, statt hinter ihr durchzuscheinen"
+      ],
+      "en": [
+        "📱 Glass style on phones: scrolling content now disappears at the bottom edge of the header instead of showing through behind it"
+      ]
+    },
+    {
       "version": "2026.12.5-8",
       "date": "2026-12-05",
       "de": [

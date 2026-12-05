@@ -1631,4 +1631,9 @@ I18N.en = {
   "Tägliche Erinnerung ausgeschaltet": "Daily reminder turned off",
   "Test gesendet – die Mitteilung sollte gleich erscheinen.": "Test sent – the notification should appear shortly.",
   "Senden fehlgeschlagen (Push-Dienst antwortet mit {status}).": "Sending failed (push service replied {status}).",
+  "Filter": "Filter",
+  "Als Fenster lösen": "Pop out as window",
+  "{name} als Fenster lösen": "Pop out {name} as a window",
+  "Diese Kachel hat gerade keinen Inhalt.": "This tile has no content right now.",
+  "Das Fenster wurde blockiert – bitte Pop-ups für Protrac erlauben.": "The window was blocked – please allow pop-ups for Protrac.",
 };
