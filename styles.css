@@ -913,7 +913,9 @@ dialog:has(.palette) { width: min(620px, calc(100vw - 32px)); align-self: start;
 .toolbar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .toolbar-row .chips { margin-bottom: 0; }
 .view-toggle { flex: none; }
-.toolbar-row.toolbar-end { justify-content: flex-end; }
+.pf-row:not(.pf-compact) :is(.pf-btn, .seg-sep) { display: none; }
+.pf-row.pf-compact { justify-content: flex-end; }
+.pf-row.pf-compact .pf-chips { display: none; }
 /* Projekte: Filter-Drop-down in der Ansichts-Pille */
 .view-toggle { align-items: center; flex-wrap: nowrap; }
 .seg-sep { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--border); }

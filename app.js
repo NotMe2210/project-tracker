@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-10';
+const APP_VERSION = '2026.12.5-11';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -788,9 +788,22 @@ function afterRender(r) {
     if (lastRouteKey) { const app = $('#app'); app.classList.remove('view-in'); void app.offsetWidth; app.classList.add('view-in'); }
     lastRouteKey = key;
   }
+  fitProjectFilters();
   updateCompactTitle();
 }
 /* Handy: großer Titel – ist er aus dem Bild gescrollt, steht er klein in der Kopfleiste */
+/* Projekte: Filter als einzelne Pillen, solange sie mit der Ansichts-Pille in eine Zeile passen – sonst als Drop-down */
+function fitProjectFilters() {
+  const row = document.querySelector('.pf-row');
+  if (!row) return;
+  row.classList.remove('pf-compact');
+  const chips = row.querySelector('.pf-chips'), toggle = row.querySelector('.view-toggle');
+  const items = [...chips.children];
+  const wraps = items.some((c) => c.offsetTop !== items[0].offsetTop) || toggle.offsetTop > chips.offsetTop + chips.offsetHeight / 2;
+  row.classList.toggle('pf-compact', wraps);
+}
+window.addEventListener('resize', () => requestAnimationFrame(fitProjectFilters));
+
 function updateCompactTitle() {
   const h1 = $('#app h1'), bar = document.querySelector('.topbar');
   if (bar) document.documentElement.style.setProperty('--topbar-bottom', `${Math.round(bar.getBoundingClientRect().bottom)}px`);
@@ -2143,7 +2156,11 @@ function renderProjects() {
       <div><h1>${tr('Projekte')}</h1><p>${trp(data.projects.length, '{n} Projekt insgesamt', '{n} Projekte insgesamt')}</p></div>
       <button class="btn primary" data-action="newProject">${tr('+ Neues Projekt')}</button>
     </div>
-    <div class="toolbar-row toolbar-end">
+    <div class="toolbar-row pf-row">
+      <div class="chips pf-chips">
+        ${projectFilterOptions(counts).map((o) =>
+          `<button class="chip ${projectFilter === o.value ? 'active' : ''}" data-action="filterProjects" data-id="${o.value}">${o.label} (${counts[o.value]})</button>`).join('')}
+      </div>
       <div class="segmented view-toggle" role="group" aria-label="${tr('Ansicht')}">
         <button type="button" class="seg-btn pf-btn ${projectFilter !== 'alle' ? 'filtered' : ''}" data-action="projectFilterMenu" aria-haspopup="menu" title="${tr('Filter')}">⏷ <b>${(projectFilterOptions(counts).find((o) => o.value === projectFilter) || {}).label || tr('Alle')}</b> <small>${counts[projectFilter] ?? 0}</small></button>
         <span class="seg-sep" aria-hidden="true"></span>

@@ -2,6 +2,16 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-11",
+      "date": "2026-12-05",
+      "de": [
+        "🗂️ Projekte: Bei genug Platz stehen die Filter wieder als einzelne Pillen da – erst wenn sie mit den Ansichtsknöpfen nicht mehr in eine Zeile passen, wird daraus das Drop-down-Menü"
+      ],
+      "en": [
+        "🗂️ Projects: with enough room the filters show as individual pills again – only when they no longer fit on one line with the view buttons do they turn into the drop-down menu"
+      ]
+    },
+    {
       "version": "2026.12.5-10",
       "date": "2026-12-05",
       "de": [
