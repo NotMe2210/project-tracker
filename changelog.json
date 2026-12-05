@@ -2,6 +2,16 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-8",
+      "date": "2026-12-05",
+      "de": [
+        "📱 Projektseite: Die Reiterleiste haftet beim Scrollen mit etwas Abstand unter der Kopfleiste statt direkt daran"
+      ],
+      "en": [
+        "📱 Project page: the tab bar now sticks with a small gap below the header instead of touching it"
+      ]
+    },
+    {
       "version": "2026.12.5-7",
       "date": "2026-12-05",
       "de": [

@@ -1840,7 +1840,7 @@ html.style-glass.proj-tint {
   /* 1 · Reiter als einzeilige, wischbare Leiste, die unter der Kopfleiste haftet */
   .tabs {
     display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 4px; scrollbar-width: none;
-    position: sticky; top: var(--topbar-bottom, 64px); z-index: 6;
+    position: sticky; top: calc(var(--topbar-bottom, 64px) + 8px); /* etwas Luft unter der Kopfleiste */ z-index: 6;
     margin: 0 -6px 14px; padding: 5px; border: 0; border-radius: 999px;
     background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
     box-shadow: 0 6px 20px rgba(0, 0, 0, .12);
