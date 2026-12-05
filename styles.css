@@ -1693,7 +1693,7 @@ html.style-glass[data-theme="dark"] { --sh-bg: #1a1c25; --sh-group: rgba(255, 25
 @media (max-width: 640px) {
   /* Blatt von unten: oben bleibt ein Streifen der Seite sichtbar */
   #modal:has(> .form) {
-    inset: auto 0 0 0; top: auto; height: calc(100% - 12px - env(safe-area-inset-top)); max-height: none;
+    inset: auto 0 0 0; top: auto; height: calc(100% - 12px - env(safe-area-inset-top) - var(--ios-edge, 0px)); max-height: none;
     border-radius: 22px 22px 0 0; background: var(--sh-bg); border: 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .3);
     -webkit-backdrop-filter: none; backdrop-filter: none; background-image: none;
   }
@@ -2060,3 +2060,24 @@ html.style-glass .fruit-btn.active { background: color-mix(in srgb, var(--primar
 .push-form .row2 > label { display: grid; gap: 4px; max-width: 180px; font-size: .9rem; }
 .push-form .field-label { font-size: .9rem; margin-bottom: 4px; }
 .push-form .btn-row { margin-top: 12px; }
+
+/* ==== iPhone-App (iOS 26): Weichzeichner-Kante des Systems über den obersten ~25 pt der Seite ====
+   Die Kante lässt sich nicht abschalten. Deshalb liegt dort ein einfarbiger Streifen in der Farbe der
+   Statusleiste (--top-col, aus Projekt-/Akzentfarbe), und Kopfleiste und Blätter beginnen erst darunter.
+   So verwischt weder der Titel noch scheint dunkler Inhalt in die Statusleiste. */
+html { --ios-edge: 0px; }
+html.ios-app { --ios-edge: 22px; background-color: var(--top-col, var(--bg)); }
+@media (max-width: 640px) {
+  html.ios-app .topbar { padding-top: calc(8px + env(safe-area-inset-top) + var(--ios-edge)); }
+  html.ios-app:not(.style-glass) .topbar { background: var(--top-col, var(--surface)); }
+  html.ios-app:not(.style-glass) body::before { height: calc(env(safe-area-inset-top) + var(--ios-edge)); background: var(--top-col, var(--surface)); }
+  html.ios-app.style-glass .topbar {
+    top: calc(env(safe-area-inset-top) + var(--ios-edge) + 6px);
+    margin-top: calc(env(safe-area-inset-top) + var(--ios-edge) + 6px); padding-top: 6px;
+  }
+  html.ios-app.style-glass body::before {
+    height: calc(env(safe-area-inset-top) + var(--ios-edge) + 20px);
+    background: var(--top-col);
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 14px), transparent); mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  }
+}

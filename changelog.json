@@ -2,6 +2,18 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-5",
+      "date": "2026-12-05",
+      "de": [
+        "📱 iPhone-App (iOS 26): Die Kopfleiste beginnt unterhalb der Weichzeichner-Kante, die iOS über den oberen Seitenrand legt – der Titel bleibt scharf",
+        "📱 Statusleiste und Streifen darunter haben jetzt die Farbe des Seitenhintergrunds (im Projekt passend zur Projektfarbe) – beim Scrollen scheint kein dunkler Inhalt mehr durch"
+      ],
+      "en": [
+        "📱 iPhone app (iOS 26): the header now starts below the blur edge iOS puts over the top of the page – the title stays sharp",
+        "📱 The status bar and the strip below it now match the page background (the project colour inside a project) – no dark content shows through when scrolling"
+      ]
+    },
+    {
       "version": "2026.12.5-4",
       "date": "2026-12-05",
       "de": [
