@@ -2,6 +2,58 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-4",
+      "date": "2026-12-05",
+      "de": [
+        "🔔 Neu unter Einstellungen › „Nicht vergessen“: eine „1“ am App-Symbol, solange heute noch keine Zeit erfasst ist",
+        "⚡ Schnellaktionen am App-Symbol (langes Drücken bzw. Rechtsklick): Zeit erfassen, Pomodoro starten, Aufgabe anlegen, Notiz",
+        "📱 Anleitung und Links für ein Kurzbefehle-Widget auf iPhone, iPad und Mac",
+        "🔔 Mit eigenem Server: tägliche Erinnerung als Mitteilung zur gewählten Uhrzeit, nur wenn an dem Tag noch nichts erfasst ist"
+      ],
+      "en": [
+        "🔔 New under Settings › “Don't forget”: a “1” on the app icon while no time has been logged today",
+        "⚡ Quick actions on the app icon (long-press or right-click): track time, start pomodoro, add task, note",
+        "📱 Guide and links for a Shortcuts widget on iPhone, iPad and Mac",
+        "🔔 With your own server: a daily reminder notification at your chosen time, only if nothing has been logged that day"
+      ]
+    },
+    {
+      "version": "2026.12.5-3",
+      "date": "2026-12-05",
+      "de": [
+        "🍓 Pomodoro mit Lieblingsfrucht: Unter Einstellungen › Timer & Pomodoro statt der Tomate Apfel, Birne, Erdbeere, Kirsche, Zitrone, Banane, Karotte oder Avocado wählen – Symbol, Hinweise und die Pomodoro-Erfolge (z. B. „Erdbeerernte“) richten sich danach"
+      ],
+      "en": [
+        "🍓 Pomodoro with your favourite fruit: under Settings › Timer & Pomodoro pick apple, pear, strawberry, cherry, lemon, banana, carrot or avocado instead of the tomato – icon, messages and the pomodoro achievements (e.g. “Strawberry harvest”) follow suit"
+      ]
+    },
+    {
+      "version": "2026.12.5-2",
+      "date": "2026-12-05",
+      "de": [
+        "⚡ Schnellerer Wechsel zur Übersicht, besonders bei vielen Aufgaben und Zeiteinträgen (im Test rund 6× schneller)",
+        "⚡ Lange Aufgabenlisten zeigen zuerst 30 Einträge – „Mehr anzeigen“ lädt den Rest nach",
+        "⚡ Die Knöpfe unter einer angetippten Aufgabe (Handy) werden erst beim Antippen erzeugt"
+      ],
+      "en": [
+        "⚡ Switching to the overview is faster, especially with many tasks and time entries (about 6× faster in testing)",
+        "⚡ Long task lists show the first 30 items – “Show more” loads the rest",
+        "⚡ The buttons below a tapped task (phone) are only created when you tap it"
+      ]
+    },
+    {
+      "version": "2026.12.5-1",
+      "date": "2026-12-05",
+      "de": [
+        "📱 iPhone (Glas-Stil): Die Fläche hinter der Statusleiste reicht nicht mehr über die Kopfleiste und verwischt den Titel nicht mehr",
+        "📱 iPhone (Glas-Stil): Der Hintergrund steht fest – kein farbiger Streifen mehr, wenn man die Seite über den Anfang hinaus zieht"
+      ],
+      "en": [
+        "📱 iPhone (Glass style): the area behind the status bar no longer reaches over the header and no longer blurs the title",
+        "📱 iPhone (Glass style): the background now stays put – no more coloured strip when pulling the page past its start"
+      ]
+    },
+    {
       "version": "2026.11.30-1",
       "date": "2026-11-30",
       "de": [

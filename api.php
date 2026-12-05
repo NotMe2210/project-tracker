@@ -6,7 +6,12 @@
  * damit alle Geräte automatisch denselben Stand haben.
  *
  * Konfiguration: config.php (Vorlage: config.sample.php) oder Umgebungsvariablen
- * (TRACKER_PASSWORD, TRACKER_PASSWORD_HASH, TRACKER_DB_DSN, TRACKER_DB_USER, TRACKER_DB_PASS, TRACKER_SESSION_DAYS).
+ * (TRACKER_PASSWORD, TRACKER_PASSWORD_HASH, TRACKER_DB_DSN, TRACKER_DB_USER, TRACKER_DB_PASS, TRACKER_SESSION_DAYS,
+ *  TRACKER_CRON_KEY, TRACKER_PUSH_CONTACT).
+ *
+ * Tägliche Erinnerung als Mitteilung (Web-Push): regelmäßig – z. B. alle 5 Minuten – aufrufen:
+ *   php api.php push-run                                   (Cronjob auf dem Server)
+ *   https://…/api.php?action=push-run&key=CRON_KEY          (externer Cron-Dienst)
  */
 
 declare(strict_types=1);
@@ -19,10 +24,12 @@ const LOGIN_MAX_FAILS = 10;       // Fehlversuche pro IP …
 const LOGIN_WINDOW = 900;         // … innerhalb von 15 Minuten
 const MAX_BODY = 20 * 1024 * 1024;
 
-header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: no-store');
-header('X-Content-Type-Options: nosniff');
-header('Referrer-Policy: same-origin');
+if (PHP_SAPI !== 'cli') header('Content-Type: application/json; charset=utf-8');
+if (PHP_SAPI !== 'cli') {
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: same-origin');
+}
 
 set_exception_handler(function (Throwable $e) {
     error_log('Projekttracker: ' . $e->getMessage());
@@ -43,6 +50,8 @@ function config(): array {
         'db_user' => 'TRACKER_DB_USER',
         'db_pass' => 'TRACKER_DB_PASS',
         'session_days' => 'TRACKER_SESSION_DAYS',
+        'cron_key' => 'TRACKER_CRON_KEY',
+        'push_contact' => 'TRACKER_PUSH_CONTACT',
     ];
     foreach ($env as $key => $name) {
         $v = getenv($name);
@@ -55,6 +64,9 @@ function config(): array {
         'db_user' => null,
         'db_pass' => null,
         'session_days' => 365,
+        'cron_key' => '',
+        // Kontakt für die Push-Dienste (VAPID „sub“): mailto:… oder https://…
+        'push_contact' => 'https://github.com/NotMe2210/project-tracker',
     ];
     return $cfg;
 }
@@ -111,6 +123,13 @@ function db(): PDO {
     )$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS pt_login_fails (
         ip VARCHAR(64) NOT NULL, at BIGINT NOT NULL
+    )$suffix");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS pt_kv (
+        k VARCHAR(64) PRIMARY KEY, v $text NOT NULL
+    )$suffix");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS pt_push (
+        id CHAR(64) PRIMARY KEY, endpoint $text NOT NULL, remind_at CHAR(5) NOT NULL, tz VARCHAR(64) NOT NULL,
+        days VARCHAR(20) NOT NULL, last_day CHAR(10) NOT NULL DEFAULT '', device VARCHAR(120) NOT NULL DEFAULT '', created_at BIGINT NOT NULL
     )$suffix");
     return $pdo;
 }
@@ -208,7 +227,110 @@ function pruneHistory(PDO $pdo): void {
     $st->execute([$cutoff]);
 }
 
+/* ---------------------------------------------------------------- Web-Push (tägliche Erinnerung)
+   Gesendet werden Mitteilungen ohne Inhalt – der Service Worker zeigt den Text an, den die App
+   beim Einschalten in der jeweiligen Sprache hinterlegt hat. Dadurch genügt die VAPID-Anmeldung
+   (ES256-Signatur mit openssl), eine Verschlüsselung der Nachricht ist nicht nötig. */
+
+function b64url(string $bin): string { return rtrim(strtr(base64_encode($bin), '+/', '-_'), '='); }
+
+function kvGet(string $k): ?string {
+    $st = db()->prepare('SELECT v FROM pt_kv WHERE k = ?');
+    $st->execute([$k]);
+    $v = $st->fetchColumn();
+    return $v === false ? null : (string) $v;
+}
+function kvSet(string $k, string $v): void {
+    $pdo = db();
+    $pdo->prepare('DELETE FROM pt_kv WHERE k = ?')->execute([$k]);
+    $pdo->prepare('INSERT INTO pt_kv (k, v) VALUES (?, ?)')->execute([$k, $v]);
+}
+
+/** VAPID-Schlüsselpaar (P-256) – wird beim ersten Bedarf erzeugt und in der Datenbank abgelegt. */
+function vapidKey() {
+    $pem = kvGet('vapid_private');
+    if ($pem === null) {
+        if (!function_exists('openssl_pkey_new')) throw new RuntimeException('PHP-Erweiterung openssl fehlt');
+        $key = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+        if (!$key || !openssl_pkey_export($key, $pem)) throw new RuntimeException('VAPID-Schlüssel konnte nicht erzeugt werden');
+        kvSet('vapid_private', $pem);
+    }
+    return openssl_pkey_get_private($pem);
+}
+function vapidPublic(): string {
+    $d = openssl_pkey_get_details(vapidKey());
+    return "\x04" . str_pad($d['ec']['x'], 32, "\0", STR_PAD_LEFT) . str_pad($d['ec']['y'], 32, "\0", STR_PAD_LEFT);
+}
+/** DER-Signatur (SEQUENCE{INTEGER r, INTEGER s}) → 64 Byte r||s, wie JWT/ES256 sie verlangt */
+function derToRaw(string $der): string {
+    $pos = 2;
+    if (ord($der[1]) & 0x80) $pos += ord($der[1]) & 0x7f;
+    $out = '';
+    for ($i = 0; $i < 2; $i++) {
+        $len = ord($der[$pos + 1]);
+        $int = substr($der, $pos + 2, $len);
+        $out .= str_pad(ltrim($int, "\0"), 32, "\0", STR_PAD_LEFT);
+        $pos += 2 + $len;
+    }
+    return $out;
+}
+function vapidHeader(string $endpoint): string {
+    $u = parse_url($endpoint);
+    $aud = $u['scheme'] . '://' . $u['host'] . (isset($u['port']) ? ':' . $u['port'] : '');
+    $head = b64url(json_encode(['typ' => 'JWT', 'alg' => 'ES256']));
+    $claims = b64url(json_encode(['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => (string) config()['push_contact']], JSON_UNESCAPED_SLASHES));
+    openssl_sign("$head.$claims", $der, vapidKey(), OPENSSL_ALGO_SHA256);
+    return 'vapid t=' . "$head.$claims." . b64url(derToRaw($der)) . ', k=' . b64url(vapidPublic());
+}
+/** Eine Mitteilung ohne Inhalt senden. Rückgabe: HTTP-Status des Push-Dienstes (0 = nicht erreichbar). */
+function sendPush(string $endpoint): int {
+    if (!preg_match('~^https://~', $endpoint)) return 400;
+    $headers = ['Authorization: ' . vapidHeader($endpoint), 'TTL: 43200', 'Urgency: normal', 'Content-Length: 0'];
+    if (function_exists('curl_init')) {
+        $ch = curl_init($endpoint);
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15]);
+        curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        return $code;
+    }
+    $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $headers), 'content' => '', 'ignore_errors' => true, 'timeout' => 15]]);
+    @file_get_contents($endpoint, false, $ctx);
+    return isset($http_response_header[0]) && preg_match('~\s(\d{3})\s~', $http_response_header[0], $m) ? (int) $m[1] : 0;
+}
+/** Heute (in der Zeitzone des Geräts) schon Zeit erfasst? Dann braucht es keine Erinnerung. */
+function loggedOn(?array $data, string $day): bool {
+    foreach (($data['timeEntries'] ?? []) as $e) if (($e['date'] ?? '') === $day) return true;
+    return false;
+}
+/** Alle fälligen Erinnerungen senden (Cron). */
+function runPush(): array {
+    $doc = currentDocument();
+    $sent = 0; $removed = 0; $skipped = 0;
+    foreach (db()->query('SELECT * FROM pt_push')->fetchAll() as $row) {
+        try { $now = new DateTime('now', new DateTimeZone($row['tz'])); } catch (Throwable $e) { $now = new DateTime('now'); }
+        $day = $now->format('Y-m-d');
+        if ($row['last_day'] === $day || $now->format('H:i') < $row['remind_at']) continue;
+        if (!in_array($now->format('N'), explode(',', $row['days']), true)) continue;
+        db()->prepare('UPDATE pt_push SET last_day = ? WHERE id = ?')->execute([$day, $row['id']]);
+        if (loggedOn($doc['data'], $day)) { $skipped++; continue; }
+        $code = sendPush($row['endpoint']);
+        if ($code === 404 || $code === 410) { db()->prepare('DELETE FROM pt_push WHERE id = ?')->execute([$row['id']]); $removed++; }
+        elseif ($code >= 200 && $code < 300) $sent++;
+        else error_log("Projekttracker: Push fehlgeschlagen ($code)");
+    }
+    return ['sent' => $sent, 'skipped' => $skipped, 'removed' => $removed];
+}
+
 /* ---------------------------------------------------------------- Aktionen */
+
+// Aufruf von der Kommandozeile: php api.php push-run
+if (PHP_SAPI === 'cli') {
+    if (($argv[1] ?? '') !== 'push-run') { fwrite(STDERR, "Aufruf: php api.php push-run\n"); exit(1); }
+    echo json_encode(runPush()), PHP_EOL;
+    exit(0);
+}
 
 $action = (string) ($_GET['action'] ?? 'status');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -230,7 +352,7 @@ switch ($action) {
             'secure' => isHttps() || isLocalhost(),
             'dbError' => $dbError,
             // Vorbereitung Stufe B: eigene Logins für Teammitglieder (noch nicht aktiv)
-            'features' => ['accounts' => false],
+            'features' => ['accounts' => false, 'push' => function_exists('openssl_pkey_new')],
         ]);
     }
 
@@ -329,6 +451,55 @@ switch ($action) {
         respond(200, ['items' => array_map(fn ($r) => [
             'id' => (int) $r['id'], 'rev' => (int) $r['rev'], 'savedAt' => (int) $r['saved_at'], 'device' => $r['device'], 'size' => (int) $r['size'],
         ], $rows)]);
+    }
+
+    case 'push-key': {
+        requireAuth();
+        respond(200, ['key' => b64url(vapidPublic())]);
+    }
+
+    case 'push-subscribe': {
+        requireAuth();
+        if ($method !== 'POST') respond(405, ['error' => 'method']);
+        requireAppRequest();
+        $in = body();
+        $endpoint = (string) ($in['endpoint'] ?? '');
+        if (!preg_match('~^https://[^\s]+$~', $endpoint) || strlen($endpoint) > 2000) respond(400, ['error' => 'bad_json', 'message' => 'Ungültige Anfrage.']);
+        $at = preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) ($in['time'] ?? '')) ? $in['time'] : '18:00';
+        $tz = in_array($in['tz'] ?? '', timezone_identifiers_list(), true) ? $in['tz'] : date_default_timezone_get();
+        $days = implode(',', array_values(array_unique(array_filter(array_map('strval', (array) ($in['days'] ?? [])), fn ($d) => preg_match('/^[1-7]$/', $d))))) ?: '1,2,3,4,5';
+        $id = hash('sha256', $endpoint);
+        $pdo = db();
+        $pdo->prepare('DELETE FROM pt_push WHERE id = ?')->execute([$id]);
+        // Schon heute nach der Uhrzeit eingeschaltet → erst ab morgen erinnern
+        $today = (new DateTime('now', new DateTimeZone($tz)))->format('Y-m-d');
+        $pdo->prepare('INSERT INTO pt_push (id, endpoint, remind_at, tz, days, last_day, device, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$id, $endpoint, $at, $tz, $days, (new DateTime('now', new DateTimeZone($tz)))->format('H:i') >= $at ? $today : '', deviceName($in), time()]);
+        respond(200, ['ok' => true]);
+    }
+
+    case 'push-unsubscribe': {
+        requireAuth();
+        if ($method !== 'POST') respond(405, ['error' => 'method']);
+        requireAppRequest();
+        $in = body();
+        db()->prepare('DELETE FROM pt_push WHERE id = ?')->execute([hash('sha256', (string) ($in['endpoint'] ?? ''))]);
+        respond(200, ['ok' => true]);
+    }
+
+    case 'push-test': {
+        requireAuth();
+        if ($method !== 'POST') respond(405, ['error' => 'method']);
+        requireAppRequest();
+        $in = body();
+        $code = sendPush((string) ($in['endpoint'] ?? ''));
+        respond($code >= 200 && $code < 300 ? 200 : 502, ['ok' => $code >= 200 && $code < 300, 'status' => $code]);
+    }
+
+    case 'push-run': {
+        $key = (string) config()['cron_key'];
+        if ($key === '' || !hash_equals($key, (string) ($_GET['key'] ?? ''))) respond(403, ['error' => 'forbidden', 'message' => 'Anfrage nicht erlaubt.']);
+        respond(200, runPush());
     }
 
     default:

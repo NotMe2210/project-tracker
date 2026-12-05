@@ -130,6 +130,12 @@ Beim ersten Start kannst du **Beispieldaten** laden und alles ausprobieren. Unte
 - Installation unter iPhone/iPad über *Teilen › Zum Home-Bildschirm*, auf dem Mac über *Ablage › Zum Dock hinzufügen*, unter Windows/Chrome über *App installieren*.
 - Die Browserversion bleibt unverändert nutzbar. Jede installierte App hat ihren eigenen Speicher.
 
+**🔔 Nicht vergessen: Erinnerung & Schnellzugriff** (Einstellungen › Nicht vergessen)
+- **Zähler am App-Symbol:** Solange heute noch keine Zeit erfasst ist, steht eine „1“ am App-Symbol (Dock, Taskleiste, Home-Bildschirm). Das klappt bei der installierten App in Chrome, Edge und Safari ab macOS Sonoma bzw. iOS 16.4. Auf iPhone und iPad müssen dafür Mitteilungen erlaubt sein. Der Zähler wird aktualisiert, wenn die App geöffnet ist oder war.
+- **Schnellaktionen:** Langes Drücken (Android) bzw. Rechtsklick auf das App-Symbol (Windows, Mac mit Chrome/Edge) bietet *Zeit erfassen*, *Pomodoro starten*, *Aufgabe anlegen* und *Notiz*.
+- **Widget über Kurzbefehle (iPhone, iPad, Mac):** Ein Kurzbefehl mit der Aktion *URL öffnen* und einem Link wie `https://…/?do=time` lässt sich als Kurzbefehle-Widget auf den Home-Bildschirm legen. Die Links stehen zum Kopieren in den Einstellungen. Weitere Werte sind `do=pomodoro`, `do=task` und `do=note`. Kurzbefehle öffnen den Link im Browser und nicht in der installierten App.
+- **Tägliche Erinnerung als Mitteilung** (nur mit eigenem Server, siehe unten): Zur gewählten Uhrzeit und an den gewählten Wochentagen kommt eine Mitteilung, falls an diesem Tag noch keine Zeit erfasst ist. Ein Tippen darauf öffnet *Zeit erfassen*. Die Einstellung gilt je Gerät.
+
 ### Ausblick: eigene Logins für Teammitglieder (Stufe B)
 
 Damit Teammitglieder selbst im Tool arbeiten, braucht es die Server-Version (siehe unten), weil GitHub Pages keine Konten speichern kann. Vorbereitet ist bereits:
@@ -232,6 +238,22 @@ TRACKER_PASSWORD='dein-langes-passwort' docker compose up -d
 ```
 
 Der Tracker läuft dann auf Port 8080, die Daten liegen im Docker-Volume `tracker-data`. Für MariaDB statt SQLite gibt es in `docker-compose.yml` einen auskommentierten Abschnitt.
+
+### Tägliche Erinnerung (Mitteilungen)
+
+Eine Web-App kann sich nicht selbst zu einer festen Uhrzeit wecken. Deshalb verschickt der Server die Erinnerungen als Web-Push. Dafür braucht es nichts Zusätzliches außer der PHP-Erweiterung `openssl` (fast immer vorhanden) und einem **regelmäßigen Aufruf, zum Beispiel alle 5 Minuten**:
+
+- **Cronjob auf dem Server** (Webhosting mit Cron, VPS):
+  ```bash
+  */5 * * * * php /pfad/zum/tracker/api.php push-run
+  ```
+- **Docker:** Cronjob auf dem Host:
+  ```bash
+  */5 * * * * docker compose -f /pfad/docker-compose.yml exec -T tracker php /var/www/html/api.php push-run
+  ```
+- **Ohne eigenen Cron:** In `config.php` einen geheimen `cron_key` setzen (bzw. `TRACKER_CRON_KEY`). Ein externer Cron-Dienst ruft dann alle 5 Minuten `https://…/api.php?action=push-run&key=DEIN-SCHLÜSSEL` auf.
+
+Die Schlüssel für die Push-Dienste (VAPID) erzeugt der Server beim ersten Einschalten selbst und legt sie in der Datenbank ab. Mitteilungen gehen nur über HTTPS. Auf iPhone/iPad funktionieren sie ab iOS 16.4, und zwar nur, wenn Protrac vom Home-Bildschirm aus geöffnet wird.
 
 ### Wichtig
 

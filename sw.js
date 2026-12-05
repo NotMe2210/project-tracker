@@ -6,6 +6,7 @@
 'use strict';
 
 const CACHE = 'protrac-app-v1';
+const PUSH_CACHE = 'protrac-push'; // Text der täglichen Erinnerung (legt die App in der gewählten Sprache ab)
 // Grundgerüst, das beim Installieren schon für den Offline-Start abgelegt wird
 const SHELL = ['./', './index.html', './styles.css', './i18n.js', './lang-en.js', './app.js', './manifest.webmanifest', './icon-180.png', './icon-512.png', './icon-maskable-512.png', './logo.png', './favicon-32.png', './favicon-64.png', './favicon.ico'];
 // Nie zwischenspeichern: Server-Schnittstelle, Versions- und Neuigkeiten-Abfrage
@@ -17,7 +18,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+    for (const key of await caches.keys()) if (key !== CACHE && key !== PUSH_CACHE) await caches.delete(key);
     await self.clients.claim();
   })());
 });
@@ -45,5 +46,27 @@ self.addEventListener('fetch', (event) => {
       if (hit) return hit;
       throw err;
     }
+  })());
+});
+
+/* Tägliche Erinnerung (Web-Push vom eigenen Server, ohne Inhalt): Text kommt aus dem Zwischenspeicher */
+self.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    let msg = null;
+    try { msg = await (await (await caches.open(PUSH_CACHE)).match('./__push-msg'))?.json(); } catch { /* Standardtext */ }
+    msg ||= { title: 'Protrac', body: 'Heute schon etwas eingetragen? Ein kurzer Eintrag hält dich auf Kurs.', url: './?do=time' };
+    try { await self.navigator.setAppBadge?.(1); } catch { /* nicht unterstützt */ }
+    await self.registration.showNotification(msg.title, { body: msg.body, icon: 'icon-180.png', badge: 'favicon-64.png', tag: 'daily-reminder', data: { url: msg.url || './?do=time' } });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || './', self.registration.scope).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((w) => w.url.startsWith(self.registration.scope));
+    if (win) { await win.focus(); win.postMessage({ type: 'do', url }); return; }
+    await self.clients.openWindow(url);
   })());
 });

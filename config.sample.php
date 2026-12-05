@@ -7,7 +7,8 @@
  * 3. Fertig – ohne weitere Angaben werden die Daten in data/tracker.sqlite gespeichert.
  *
  * Alle Werte lassen sich auch über Umgebungsvariablen setzen (z. B. bei Docker):
- * TRACKER_PASSWORD, TRACKER_PASSWORD_HASH, TRACKER_DB_DSN, TRACKER_DB_USER, TRACKER_DB_PASS, TRACKER_SESSION_DAYS
+ * TRACKER_PASSWORD, TRACKER_PASSWORD_HASH, TRACKER_DB_DSN, TRACKER_DB_USER, TRACKER_DB_PASS, TRACKER_SESSION_DAYS,
+ * TRACKER_CRON_KEY, TRACKER_PUSH_CONTACT
  */
 return [
     // Passwort für die Anmeldung. Sicherer: statt dessen 'password_hash' verwenden.
@@ -27,4 +28,11 @@ return [
 
     // So viele Tage bleibt ein Gerät angemeldet.
     // 'session_days' => 365,
+
+    // Tägliche Erinnerung (Mitteilungen): Schlüssel, falls ein externer Cron-Dienst
+    // https://…/api.php?action=push-run&key=… aufrufen soll (bei Cronjob auf dem Server nicht nötig).
+    // 'cron_key' => 'ein-langer-zufaelliger-schluessel',
+
+    // Kontakt für die Push-Dienste (mailto:… oder https://…).
+    // 'push_contact' => 'mailto:du@example.com',
 ];
