@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-13';
+const APP_VERSION = '2026.12.5-14';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -1201,7 +1201,21 @@ const POP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M
 /** Fenstertitel ohne laufenden Timer: im Kachel-Fenster der Name der Kachel */
 function baseTitle() { const r = parseRoute(); return r.view === 'kachel' ? `${tileLabel(r.id)} – Protrac` : BRAND; }
 const tileLabel = (id) => DASH_DEFS.find((d) => d.id === id)?.label || 'Protrac';
+/** Schlanke Fassung für das Kachel-Fenster: nur Kästchen und Aufgabentitel */
+function slimTaskListHTML(tasks) {
+  if (!tasks.length) return `<div class="slim-empty small muted">${tr('Keine offenen Aufgaben.')}</div>`;
+  return `<ul class="slim-tasks">${tasks.map((t) => {
+    const p = getProject(t.projectId);
+    return `<li style="--pc:${esc(p?.color || 'var(--primary)')}" title="${esc(p?.name || '')}">
+      <button class="check" data-action="toggleTask" data-id="${t.id}" aria-label="${tr('Erledigt')}: ${esc(t.title)}"></button>
+      <span class="slim-title">${esc(t.title)}</span></li>`;
+  }).join('')}</ul>`;
+}
 function tileWindowHTML(id) {
+  if (id === 'nextSteps' && data.projects.length) {
+    const { list, more } = nextStepsTasks(dashboardContext());
+    return `<div class="tile-win tile-slim" data-wid="nextSteps">${slimTaskListHTML([...list, ...more])}</div>`;
+  }
   const known = DASH_DEFS.some((d) => d.id === id);
   const html = known && data.projects.length ? renderWidget(id, dashboardContext(), dashboardConfig()) : '';
   return `<div class="tile-win" data-wid="${esc(id || '')}">${html
@@ -1520,6 +1534,14 @@ function dashboardContext() {
 const card = (title, body, extraHead = '') => `<section class="card">
   <div class="card-head"><h2>${title}</h2>${extraHead}</div>${body}</section>`;
 
+function nextStepsTasks(c) {
+  const list = c.active.map((p) => c.stats.get(p.id).next).filter(Boolean)
+    .sort((a, b) => (PRIO_ORDER[a.priority] ?? 1) - (PRIO_ORDER[b.priority] ?? 1));
+  const activeIds = new Set(c.active.map((p) => p.id));
+  const more = sortTasks(c.openTasks.filter((t) => activeIds.has(t.projectId) && !list.includes(t)));
+  return { list, more };
+}
+
 function renderWidget(id, c, cfg) {
   if (id.startsWith('stat:')) {
     const html = statTile(id.slice(5), c);
@@ -1581,10 +1603,7 @@ function renderWidget(id, c, cfg) {
 
     case 'nextSteps': {
       // Oben der nächste Schritt jedes aktiven Projekts, darunter alle weiteren offenen Aufgaben (scrollbar)
-      const list = c.active.map((p) => c.stats.get(p.id).next).filter(Boolean)
-        .sort((a, b) => (PRIO_ORDER[a.priority] ?? 1) - (PRIO_ORDER[b.priority] ?? 1));
-      const activeIds = new Set(c.active.map((p) => p.id));
-      const more = sortTasks(c.openTasks.filter((t) => activeIds.has(t.projectId) && !list.includes(t)));
+      const { list, more } = nextStepsTasks(c);
       return card(tr('👉 Nächste Schritte'), list.length ? `<div class="scroll-list">
           <ul class="list">${list.map((t) => taskItem(t, { showProject: true })).join('')}</ul>
           ${more.length ? `<div class="list-divider small muted">${tr('Weitere offene Aufgaben ({n})', { n: more.length })}</div>
@@ -3890,8 +3909,12 @@ const actions = {
   async popTile({ id }) {
     const item = document.querySelector(`.w-item[data-wid="${CSS.escape(id)}"]`);
     const r = item?.getBoundingClientRect();
-    const w = Math.round(Math.min(560, Math.max(320, r?.width || 380)));
-    const h = Math.round(Math.min(720, Math.max(260, (r?.height || 420) + 24)));
+    let w = Math.round(Math.min(560, Math.max(320, r?.width || 380)));
+    let h = Math.round(Math.min(720, Math.max(260, (r?.height || 420) + 24)));
+    if (id === 'nextSteps') { // schlanke Liste: schmal und so hoch wie nötig
+      const { list, more } = nextStepsTasks(dashboardContext());
+      w = 320; h = Math.min(640, Math.max(140, 24 + (list.length + more.length) * 40));
+    }
     if ('documentPictureInPicture' in window) {
       try { await openTilePip(id, w, h); return; } catch (e) { /* nicht erlaubt → normales Fenster */ }
     }

@@ -2,6 +2,20 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-14",
+      "date": "2026-12-05",
+      "de": [
+        "🪟 „Nächste Schritte“ als Fenster: nur noch Kästchen und Aufgabentitel (mit dünnem Rand in der Projektfarbe) – schmal und übersichtlich",
+        "🚀 Glas-Stil: deutlich flüssigeres Scrollen in Edge und Chrome – der Weichzeichner wird nur noch dort berechnet, wo Inhalt darunter durchscrollt; das Aussehen bleibt gleich",
+        "📐 Aufgaben im Projekt: Umschalter Liste/Board, CSV und „+“ haben dieselbe Höhe"
+      ],
+      "en": [
+        "🪟 “Next steps” as a window: just checkboxes and task titles (with a thin edge in the project colour) – narrow and clear",
+        "🚀 Glass style: much smoother scrolling in Edge and Chrome – the blur is only computed where content scrolls underneath; the look stays the same",
+        "📐 Tasks in a project: the List/Board switch, CSV and “+” now have the same height"
+      ]
+    },
+    {
       "version": "2026.12.5-13",
       "date": "2026-12-05",
       "de": [

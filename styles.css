@@ -2149,7 +2149,7 @@ html.tile-mode #top-edge { display: none; }
 .tile-win { display: flex; flex-direction: column; min-height: calc(100vh - 20px); }
 .tile-win > .card, .tile-win > .banner, .tile-win > .callout, .tile-win > .stats { flex: 1; margin: 0; }
 .tile-win .scroll-list { max-height: none; }
-html.tile-pip body { margin: 0; padding: 10px; }
+html.tile-pip body { margin: 0; padding: 10px !important; }
 
 /* ==== Dauer per Rad ==== */
 .dur { display: block; }
@@ -2191,3 +2191,30 @@ html.style-glass .wheel-band { background: var(--lg-glass-strong, var(--surface-
   .sheet-form .wheel-band, html.style-glass .sheet-form .wheel-band { background: var(--sh-field); box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) { .wheel-item { transform: none !important; } }
+
+/* Kartenkopf: Ansichts-Umschalter, CSV und „+“ in einheitlicher Höhe (34 px) */
+.card-head .btn-row { align-items: center; }
+.card-head .btn-row > .segmented { padding: 2px; gap: 2px; height: 34px; box-sizing: border-box; align-items: stretch; flex-wrap: nowrap; }
+.card-head .btn-row > .segmented .seg-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0 11px; font-size: .85rem; line-height: 1; }
+.card-head .btn-row > .btn.small { height: 34px; min-height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; }
+.card-head .btn-row > .btn.add-icon { width: 34px; padding: 0; justify-content: center; }
+
+/* Glas-Stil, Leistung: Weichzeichner (backdrop-filter) nur dort, wo wirklich Inhalt darunter durchscrollt
+   (Kopfleiste, haftende Reiter-/Bearbeitungsleiste, Menüs, Dialoge). Karten, Knöpfe und Abzeichen im Seiteninhalt
+   liegen nur über dem ruhigen Seitenhintergrund – dort sieht man keinen Unterschied, Chromium/Edge muss aber
+   beim Scrollen jede dieser Flächen neu weichzeichnen, was ruckelt. */
+html.style-glass #app :not(.tabs, .tabs *, .edit-bar, .edit-bar *),
+html.style-glass #app :not(.tabs, .tabs *, .edit-bar, .edit-bar *)::before,
+html.style-glass #app :not(.tabs, .tabs *, .edit-bar, .edit-bar *)::after { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Kachel-Fenster „Nächste Schritte“: nur Kästchen und Titel */
+.tile-slim { min-height: 0; }
+.slim-tasks { list-style: none; margin: 0; padding: 0; }
+.slim-tasks li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 4px 7px 8px; border-left: 3px solid var(--pc); border-radius: 4px; }
+.slim-tasks li + li { margin-top: 2px; }
+.slim-tasks li:hover { background: var(--surface-2); }
+.slim-tasks .check { flex: none; margin-top: 1px; }
+.slim-title { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.slim-empty { padding: 12px 6px; }
+html.tile-mode .container:has(.tile-slim) { padding: 6px; }
+html.tile-pip body:has(.tile-slim) { padding: 8px !important; }
