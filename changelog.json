@@ -2,6 +2,28 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-8",
+      "date": "2026-12-05",
+      "de": [
+        "📱 Projektseite: Die Reiterleiste haftet beim Scrollen mit etwas Abstand unter der Kopfleiste statt direkt daran"
+      ],
+      "en": [
+        "📱 Project page: the tab bar now sticks with a small gap below the header instead of touching it"
+      ]
+    },
+    {
+      "version": "2026.12.5-7",
+      "date": "2026-12-05",
+      "de": [
+        "📱 iPhone-App: Die Kopfleiste sitzt wieder dicht unter der Statusleiste – der zusätzliche Abstand ist dank der deckenden Fläche oben nicht mehr nötig",
+        "📱 Die Kopfleiste behält beim Wechsel zwischen Logo und kleinem Seitentitel immer dieselbe Höhe"
+      ],
+      "en": [
+        "📱 iPhone app: the header sits close below the status bar again – the extra gap is no longer needed thanks to the solid strip at the top",
+        "📱 The header keeps the same height when switching between the logo and the small page title"
+      ]
+    },
+    {
       "version": "2026.12.5-6",
       "date": "2026-12-05",
       "de": [

@@ -1826,6 +1826,9 @@ html.style-glass.proj-tint {
   h1 { font-size: 1.7rem; letter-spacing: -.02em; }
   html.title-compact .topbar .brand { display: none; }
   html.title-compact .compact-title { display: block; flex: 1; min-width: 0; font-weight: 700; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Logo und kleiner Titel gleich hoch – die Kopfleiste behält beim Wechsel dieselbe Höhe */
+  .topbar .brand, html.title-compact .compact-title { height: 34px; }
+  html.title-compact .compact-title { line-height: 34px; }
 
   /* 2 · Projektkopf: Bearbeiten & Löschen stehen im ⋯-Menü, „+ Zeit“ in der Kopfleiste */
   .page-head [data-action="editProject"], .page-head [data-action="deleteProject"] { display: none; }
@@ -1837,7 +1840,7 @@ html.style-glass.proj-tint {
   /* 1 · Reiter als einzeilige, wischbare Leiste, die unter der Kopfleiste haftet */
   .tabs {
     display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 4px; scrollbar-width: none;
-    position: sticky; top: var(--topbar-bottom, 64px); z-index: 6;
+    position: sticky; top: calc(var(--topbar-bottom, 64px) + 8px); /* etwas Luft unter der Kopfleiste */ z-index: 6;
     margin: 0 -6px 14px; padding: 5px; border: 0; border-radius: 999px;
     background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
     box-shadow: 0 6px 20px rgba(0, 0, 0, .12);
@@ -2067,7 +2070,9 @@ html.style-glass .fruit-btn.active { background: color-mix(in srgb, var(--primar
    So verwischt weder der Titel noch scheint dunkler Inhalt in die Statusleiste. */
 html { --ios-edge: 0px; }
 #top-edge { display: none; }
-html.ios-app { --ios-edge: 22px; background-color: var(--top-col, var(--bg)); }
+/* Seit die deckende Fläche (#top-edge) oben liegt, ersetzt iOS seinen Weichzeichner durch deren Farbe –
+   die Kopfleiste braucht daher nur noch einen kleinen Abstand. */
+html.ios-app { --ios-edge: 6px; background-color: var(--top-col, var(--bg)); }
 @media (max-width: 640px) {
   html.ios-app .topbar { padding-top: calc(8px + env(safe-area-inset-top) + var(--ios-edge)); }
   html.ios-app:not(.style-glass) .topbar { background: var(--top-col, var(--surface)); }
