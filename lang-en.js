@@ -1640,4 +1640,9 @@ I18N.en = {
   "Std.": "hrs",
   "Min.": "min",
   "Arbeitszeit – wird mit der gebuchten Zeit verglichen": "Working time – compared with the time logged",
+  "15 Minuten weniger": "15 minutes less",
+  "15 Minuten mehr": "15 minutes more",
+  "Von–bis eingeben": "Enter from–to",
+  "Von": "From",
+  "Bis": "To",
 };

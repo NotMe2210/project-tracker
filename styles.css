@@ -2151,9 +2151,27 @@ html.tile-mode #top-edge { display: none; }
 .tile-win .scroll-list { max-height: none; }
 html.tile-pip body { margin: 0; padding: 10px !important; }
 
-/* ==== Dauer per Rad ==== */
-/* Am PC ein normales Textfeld (1:30, 1,5, 45 min). Auf Touch-Geräten öffnet ein Tipp darunter das Rad. */
+/* ==== Dauer: PC = Std | Min + Schnellwahl, Touch = Rad; optional „Von–bis“ ==== */
 input[data-dur][readonly] { cursor: pointer; caret-color: transparent; }
+.dur-field { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 400; }
+.dur-hm, .dur-range { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dur-field.is-range .dur-hm, .dur-field:not(.is-range) .dur-range { display: none; }
+.form .dur-h, .form .dur-m { width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.dur-range { flex-wrap: wrap; max-width: 100%; }
+.form .dur-from, .form .dur-to { flex: 1 1 6em; width: auto; min-width: 0; }
+.dur-step:first-of-type { margin-left: 6px; }
+.dur-u { color: var(--muted); font-size: .85rem; }
+.dur-calc { flex-basis: 100%; color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.dur-calc:empty { display: none; }
+.dur-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 400; }
+.dur-quick-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.dur-quick-row .chip { font-size: .78rem; padding: 3px 9px; }
+.dur-field.is-range ~ .dur-extra .dur-quick-row { display: none; }
+.dur-mode { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 4px 2px; border: 0; background: none; color: var(--text); font: inherit; font-size: .85rem; cursor: pointer; }
+.dur-box { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--muted); display: grid; place-items: center; flex: none; transition: background .15s, border-color .15s; }
+.dur-mode[aria-checked="true"] .dur-box, html.style-glass .dur-mode[aria-checked="true"] .dur-box { background: var(--primary); border-color: var(--primary); }
+.dur-mode[aria-checked="true"] .dur-box::after { content: ''; width: 9px; height: 5px; border: solid #fff; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.dur-mode:focus-visible { outline: 2px solid var(--primary); border-radius: 6px; }
 .dur-panel { grid-column: 1 / -1; padding: 6px 0 10px; touch-action: none; overscroll-behavior: contain; }
 .wheels { position: relative; display: flex; gap: 0; perspective: 600px; }
 /* Jede Spalte ist über ihre ganze Breite griffig – nicht nur auf den Ziffern */
@@ -2177,8 +2195,14 @@ html.style-glass .wheel-band { background: var(--lg-glass-strong, var(--surface-
 .dur-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
 .dur-quick .chip { font-size: .8rem; padding: 4px 10px; }
 @media (max-width: 640px) {
-  .sheet-form .fi > input[data-dur] { width: 7.5em; background: var(--sh-field); color: var(--primary); padding: 6px 10px; text-align: center; }
-  .sheet-form .fi > input[data-dur]::placeholder { color: var(--muted); }
+  .sheet-form .fi > .dur-field { grid-column: 2; grid-row: 1; justify-content: flex-end; }
+  .sheet-form .fi > .dur-extra { grid-column: 1 / -1; padding: 2px 0 6px; }
+  .sheet-form .dur-field input { width: 7.5em; min-height: 36px; margin: 0; border: 0; border-radius: 8px; box-shadow: none; background: var(--sh-field); color: var(--primary); padding: 6px 10px; text-align: center; font-size: 1rem; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .sheet-form .dur-field .dur-from, .sheet-form .dur-field .dur-to { width: 5.6em; padding: 6px 4px; }
+  .sheet-form .dur-field input::placeholder { color: var(--muted); }
+  .sheet-form .fi > .dur-field.is-range { grid-column: 1 / -1; grid-row: 2; padding-bottom: 4px; }
+  .sheet-form .dur-range { flex-wrap: wrap; justify-content: flex-end; }
+  .sheet-form .dur-calc { flex-basis: 100%; text-align: right; }
   .sheet-form .dur-panel { background: var(--sh-group); padding: 4px 0 12px; }
   .sheet-form .fgroup > .dur-panel, .sheet-form .fcell > .dur-panel { position: relative; }
   .sheet-form .fgroup .dur-panel::before { content: ''; position: absolute; top: 0; left: 14px; right: 0; border-top: 1px solid var(--sh-line); }
