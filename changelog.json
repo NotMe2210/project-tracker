@@ -2,6 +2,16 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-9",
+      "date": "2026-12-05",
+      "de": [
+        "📱 Glas-Stil auf dem Handy: Beim Scrollen verschwinden Inhalte an der Unterkante der Kopfleiste, statt hinter ihr durchzuscheinen"
+      ],
+      "en": [
+        "📱 Glass style on phones: scrolling content now disappears at the bottom edge of the header instead of showing through behind it"
+      ]
+    },
+    {
       "version": "2026.12.5-8",
       "date": "2026-12-05",
       "de": [

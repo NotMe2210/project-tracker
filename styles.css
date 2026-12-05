@@ -1957,9 +1957,10 @@ html.style-glass.proj-tint {
   /* Statusleiste: genau derselbe Seitenhintergrund wie die feste Ebene dahinter (gleiche Größe, oben angelegt),
      reicht nur knapp hinter die Kopfleiste und liegt unter ihr, verwischt sie also nicht. */
   html.style-glass body::before {
-    content: ''; position: fixed; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 18px); z-index: 9; pointer-events: none; /* unter der Kapsel (z-index 10) – bis zu ihrer Oberkante deckend */
+    /* reicht bis zur Unterkante der Kapsel: darunter scrollender Inhalt verschwindet an ihrer Unterkante, nicht erst über ihr */
+    content: ''; position: fixed; left: 0; right: 0; top: 0; height: calc(var(--topbar-bottom, 64px) + 8px); z-index: 9; pointer-events: none; /* unter der Kapsel (z-index 10) */
     background: var(--lg-full); background-repeat: no-repeat; background-position: 0 0; background-size: 100% 100vh; background-size: 100% 100lvh;
-    -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), transparent); mask-image: linear-gradient(#000 calc(100% - 10px), transparent);
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 8px), transparent); mask-image: linear-gradient(#000 calc(100% - 8px), transparent);
   }
   html:not(.style-glass) body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: env(safe-area-inset-top); z-index: 11; background: var(--surface); pointer-events: none; }
 
@@ -2090,5 +2091,7 @@ html.ios-app { --ios-edge: 6px; background-color: var(--top-col, var(--bg)); }
     height: calc(env(safe-area-inset-top) + var(--ios-edge)); background-color: var(--top-col);
   }
   html.ios-app #top-edge::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12px; pointer-events: none; background: linear-gradient(var(--top-col), transparent); }
-  html.ios-app.style-glass body::before { display: none; }
+  /* Glas: dieselbe Hintergrund-Ebene wie die Seite, damit die Fläche nahtlos in den Streifen bis zur Kapsel-Unterkante übergeht */
+  html.ios-app.style-glass #top-edge { background: var(--lg-full); background-repeat: no-repeat; background-position: 0 0; background-size: 100% 100vh; background-size: 100% 100lvh; background-color: var(--top-col); } /* Farbe, die iOS hinter die Statusleiste legt */
+  html.ios-app.style-glass #top-edge::after { display: none; }
 }
