@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-2';
+const APP_VERSION = '2026.12.5-3';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -33,6 +33,7 @@ const DEFAULT_DATA = {
     pomoLong: 15, // lange Pause
     pomoEvery: 4, // lange Pause nach jedem n-ten Pomodoro
     pomoSound: true,
+    pomoFruit: 'tomato', // Symbol des Pomodoro-Timers: Lieblingsobst/-gemüse (siehe POMO_FRUITS)
     timerBeep: 15, // Erinnerungston alle … Minuten, solange ein Timer läuft (0 = aus)
     timerSound: 'beep', // Klang, solange ein Timer läuft: beep | file | url | rain | brown (Meer) | pad | birds
     timerSoundUrl: '', // Internetradio / Audio-Link
@@ -778,6 +779,23 @@ $('#app').addEventListener('animationend', (e) => { if (e.target.id === 'app') e
 
 /* Einheitliche Linien-Symbole statt Emojis in Navigation, Knöpfen, Reitern und Überschriften.
    Emojis mit Gefühl (🔥, 🏆, Erfolge, Motivation) bleiben bewusst erhalten. */
+/* Pomodoro-Frucht: Statt der Tomate kann man sein Lieblingsobst/-gemüse wählen (Symbol, Hinweise, Erfolge) */
+const POMO_FRUITS = {
+  tomato: { e: '🍅', icon: 'tomato', jar: '🥫', de: ['Tomate', 'Tomatenernte', 'Tomatenfarm', 'Tomatenimperium', 'Tomaten-Marathon'], en: ['Tomato', 'Tomato harvest', 'Tomato farm', 'Tomato empire', 'Tomato marathon'] },
+  apple: { e: '🍎', icon: 'apple', jar: '🥧', de: ['Apfel', 'Apfelernte', 'Apfelplantage', 'Apfelimperium', 'Apfel-Marathon'], en: ['Apple', 'Apple harvest', 'Apple orchard', 'Apple empire', 'Apple marathon'] },
+  pear: { e: '🍐', icon: 'pear', jar: '🫙', de: ['Birne', 'Birnenernte', 'Birnengarten', 'Birnenimperium', 'Birnen-Marathon'], en: ['Pear', 'Pear harvest', 'Pear orchard', 'Pear empire', 'Pear marathon'] },
+  strawberry: { e: '🍓', icon: 'strawberry', jar: '🍰', de: ['Erdbeere', 'Erdbeerernte', 'Erdbeerfeld', 'Erdbeerimperium', 'Erdbeer-Marathon'], en: ['Strawberry', 'Strawberry harvest', 'Strawberry field', 'Strawberry empire', 'Strawberry marathon'] },
+  cherry: { e: '🍒', icon: 'cherry', jar: '🥧', de: ['Kirsche', 'Kirschernte', 'Kirschgarten', 'Kirschimperium', 'Kirsch-Marathon'], en: ['Cherry', 'Cherry harvest', 'Cherry orchard', 'Cherry empire', 'Cherry marathon'] },
+  lemon: { e: '🍋', icon: 'lemon', jar: '🍹', de: ['Zitrone', 'Zitronenernte', 'Zitronenhain', 'Zitronenimperium', 'Zitronen-Marathon'], en: ['Lemon', 'Lemon harvest', 'Lemon grove', 'Lemon empire', 'Lemon marathon'] },
+  banana: { e: '🍌', icon: 'banana', jar: '🍨', de: ['Banane', 'Bananenernte', 'Bananenplantage', 'Bananenimperium', 'Bananen-Marathon'], en: ['Banana', 'Banana harvest', 'Banana plantation', 'Banana empire', 'Banana marathon'] },
+  carrot: { e: '🥕', icon: 'carrot', jar: '🥗', de: ['Karotte', 'Karottenernte', 'Karottenfeld', 'Karottenimperium', 'Karotten-Marathon'], en: ['Carrot', 'Carrot harvest', 'Carrot field', 'Carrot empire', 'Carrot marathon'] },
+  avocado: { e: '🥑', icon: 'avocado', jar: '🌮', de: ['Avocado', 'Avocadoernte', 'Avocadoplantage', 'Avocadoimperium', 'Avocado-Marathon'], en: ['Avocado', 'Avocado harvest', 'Avocado plantation', 'Avocado empire', 'Avocado marathon'] },
+};
+const pomoFruit = () => POMO_FRUITS[data?.settings?.pomoFruit] || POMO_FRUITS.tomato;
+const fruitName = (i, f = pomoFruit()) => (LANG === 'de' ? f.de : f.en)[i];
+/** 🍅 in Texten durch die gewählte Frucht ersetzen */
+const fruitize = (str) => (typeof str === 'string' && pomoFruit() !== POMO_FRUITS.tomato ? str.replaceAll('🍅', pomoFruit().e) : str);
+
 const ICON_PATHS = {
   chart: '<path d="M3 3v18h18"/><path d="M8 16v-5M13 16V7M18 16v-3"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -809,12 +827,21 @@ const ICON_PATHS = {
   pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   layout: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 10h18M10 10v11"/>',
   archive: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>',
+  apple: '<path d="M12 7.5c-1.6-1.3-4.2-1.6-6 0-2.3 2-2 6.3.2 9.4 1.4 2.4 3.4 4 5.8 3 2.4 1 4.4-.6 5.8-3 1.8-3.1 2.1-7.4-.2-9.4-1.8-1.6-4.4-1.3-5.6 0z"/><path d="M12 7.5V4.5"/><path d="M12.6 5.2c.8-1.7 2.6-2.5 4.4-2.1-.5 1.8-2.4 2.6-4.4 2.1z"/>',
+  pear: '<path d="M12 6c-1.8 0-2.6 1.6-2.9 3.4-.3 1.6-1.1 2.4-2.1 3.6-1 1.3-1.5 2.7-1.5 4 0 2.8 2.9 4.5 6.5 4.5s6.5-1.7 6.5-4.5c0-1.3-.5-2.7-1.5-4-1-1.2-1.8-2-2.1-3.6C14.6 7.6 13.8 6 12 6z"/><path d="M12 6V3.5"/><path d="M12.4 4.6c.9-1.3 2.4-1.7 3.7-1.2-.6 1.3-2.2 1.8-3.7 1.2z"/>',
+  strawberry: '<path d="M12 21c-3.5-1.8-7-6-7-10 0-1.8 1.5-3 3.5-3 1.4 0 2.5.5 3.5.5s2.1-.5 3.5-.5c2 0 3.5 1.2 3.5 3 0 4-3.5 8.2-7 10z"/><path d="M8.5 7.8 10 5.6l2 2 2-2 1.5 2.2M12 7.6V3.5"/><path d="M9.5 12h.01M14.5 12h.01M12 14.8h.01M10.2 17.2h.01M13.8 17.2h.01"/>',
+  cherry: '<circle cx="7.5" cy="16.5" r="3.5"/><circle cx="16.5" cy="17" r="3.5"/><path d="M7.5 13c1-4 3.5-7 7.5-9.5M16.5 13.5c-.6-3.6-1-6.8-1.5-10"/><path d="M15 3.5c1.6.1 3.1.9 4.1 2.4-1.7.6-3.2.1-4.1-2.4z"/>',
+  lemon: '<ellipse cx="12" cy="12" rx="7.6" ry="5.4" transform="rotate(-35 12 12)"/><path d="M18.2 7.6l1.5-1.1M5.8 16.4l-1.5 1.1"/>',
+  banana: '<path d="M4.5 13Q14 17 19.5 5Q20 22 4.5 13z"/><path d="M19.5 5l.6-2"/>',
+  carrot: '<path d="M16 8c-1.6-1.6-4-1.3-5.3.7L3.5 20.5l11.8-7.2c2-1.3 2.3-3.7.7-5.3z"/><path d="M9.6 12.6l1.3 1.3M7.4 15.8l1.1 1.1"/><path d="M16.5 7.5c0-2 .6-3.5 2-4.5M16.5 7.5c2 0 3.5-.6 4.5-2M16.5 7.5l2.8-2.8"/>',
+  avocado: '<path d="M12 3c-2.5 0-3.6 2.5-4.3 5-.6 2-2.7 3.5-2.7 6.7C5 18.4 8.1 21 12 21s7-2.6 7-6.3c0-3.2-2.1-4.7-2.7-6.7C15.6 5.5 14.5 3 12 3z"/><circle cx="12" cy="15" r="2.8"/>',
   tomato: '<path d="M7.5 8.8C5.4 9.9 3.5 11.8 3.5 14.5c0 3.8 3.8 6.5 8.5 6.5s8.5-2.7 8.5-6.5c0-2.7-1.9-4.6-4-5.7"/><path d="M12 9 8.6 7M12 9l3.4-2M12 9l-2.6 2.6M12 9l2.6 2.6M12 9V4.5"/>',
 };
 const ICON_EMOJI = { '📊': 'chart', '🗂️': 'folder', '🗂': 'folder', '⚙️': 'gear', '⚙': 'gear', '🔎': 'search', '⚡': 'bolt', '💾': 'save', '⏱️': 'timer', '⏱': 'timer',
   '🏁': 'flag', '✅': 'check', '📎': 'clip', '🗑️': 'trash', '🗑': 'trash', '📝': 'note', '💶': 'euro', '💰': 'wallet', '📅': 'cal', '🗓️': 'cal', '🗓': 'cal', '🎯': 'target',
   '☀️': 'sun', '⚠️': 'alert', '👉': 'arrow', '🕘': 'clock', '💭': 'msg', '▶': 'play', '⏹️': 'stop', '■': 'stop', '🏅': 'award', '⏸': 'pause', '✏️': 'pencil', '✎': 'pencil',
-  '📋': 'note', '🧩': 'layout', '🗄️': 'archive', '🍅': 'tomato' };
+  '📋': 'note', '🧩': 'layout', '🗄️': 'archive', '🍅': 'tomato',
+  '🍎': 'apple', '🍐': 'pear', '🍓': 'strawberry', '🍒': 'cherry', '🍋': 'lemon', '🍌': 'banana', '🥕': 'carrot', '🥑': 'avocado' };
 const ICON_KEYS = Object.keys(ICON_EMOJI).sort((a, b) => b.length - a.length);
 const ICON_SEL = '.nav .ico, h1, h2, h3, .btn, .tabs a, .seg-btn, .pop-item, .task-bar-btn, .swipe-act, .cmd-btn, .w-label';
 const ICON_RE = new RegExp(ICON_KEYS.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
@@ -839,6 +866,7 @@ function iconizeEl(el) {
     if (!k) return;
     let name = ICON_EMOJI[k];
     if (name === 'gear' && el.matches('.nav .ico')) name = 'sliders';
+    if (name === 'tomato' && !el.closest('[data-fruit]')) name = pomoFruit().icon; // Pomodoro-Symbol = gewählte Frucht
     const rest = t.slice(k.length).replace(/^\uFE0F/, '');
     n.nodeValue = rest.replace(/^ /, '');
     n.parentNode.insertBefore(iconNode(name), n);
@@ -2736,6 +2764,11 @@ function renderPomodoroSettings() {
     default: tr('Mitteilungen wurden noch nicht erlaubt.'), unsupported: tr('Dieser Browser unterstützt hier keine Mitteilungen. Auf dem iPhone/iPad funktionieren sie nur, wenn der Tracker über den Home-Bildschirm geöffnet wird.') }[perm];
   return `
     <p class="small muted">${tr('Arbeite in festen Fokus-Abschnitten mit Pausen dazwischen. Starte einen Pomodoro auf der Projektseite über <b>🍅 Pomodoro</b>. Nach einer Pause startet der nächste Pomodoro erst auf Knopfdruck – so zählt nur echte Fokuszeit. Beim Beenden wird die gesammelte Fokuszeit als Zeiteintrag gespeichert.')}</p>
+    <div class="fruit-pick" data-fruit role="group" aria-label="${tr('Dein Pomodoro-Symbol')}">
+      <div class="field-label">${tr('Dein Pomodoro-Symbol')}</div>
+      <div class="fruit-row">${Object.entries(POMO_FRUITS).map(([k, f]) => `<button type="button" class="fruit-btn ${pomoFruit() === f ? 'active' : ''}" data-action="setPomoFruit" data-fruit="${k}" title="${esc(fruitName(0, f))}" aria-label="${esc(fruitName(0, f))}" aria-pressed="${pomoFruit() === f}">${iconSVG(f.icon)}</button>`).join('')}</div>
+      <div class="hint">${tr('Statt der Tomate dein Lieblingsobst oder -gemüse – auch die Pomodoro-Erfolge richten sich danach.')}</div>
+    </div>
     <form class="form" style="padding:0" data-form="pomodoro" novalidate>
       <div class="row2">
         <label>${tr('Fokus (Minuten)')}<input type="number" min="1" max="180" step="1" name="pomoWork" value="${cfg.work}"></label>
@@ -3308,6 +3341,12 @@ const projectOptions = () => liveProjects()
    ------------------------------------------------------------------------ */
 
 const actions = {
+  setPomoFruit({ fruit }) {
+    if (!POMO_FRUITS[fruit]) return;
+    data.settings.pomoFruit = fruit;
+    commit();
+    toast(`${POMO_FRUITS[fruit].e} ${tr('Pomodoro-Symbol: {name}', { name: fruitName(0, POMO_FRUITS[fruit]) })}`);
+  },
   showMore({ key }) { listLimits.set(key, (listLimits.get(key) || LIST_STEP) + 100); render(); },
   newProject() { projectForm(); },
   customizeDashboard() { startEdit('dashboard'); },
@@ -4332,7 +4371,7 @@ function pomoSignal(title, body) {
   navigator.vibrate?.([200, 100, 200]);
   toast(`${title} ${body}`);
   if (data.settings.pomoNotify !== false && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-    try { new Notification(title, { body, icon: 'icon-180.png', tag: 'pomodoro' }); } catch { /* ignorieren */ }
+    try { new Notification(fruitize(title), { body, icon: 'icon-180.png', tag: 'pomodoro' }); } catch { /* ignorieren */ }
   }
 }
 
@@ -4365,7 +4404,7 @@ function renderTimer(force = false) {
     } else {
       const label = { work: tr('🍅 Fokus #{n}', { n: t.count + 1 }), short: tr('☕ Pause'), long: tr('🌴 Lange Pause'), ready: tr('✅ Pause vorbei') }[t.phase];
       const next = { work: ['⏭', tr('Fokus beenden & Pause')], short: ['⏭', tr('Pause überspringen')], long: ['⏭', tr('Pause überspringen')], ready: [tr('▶ Weiter'), tr('Nächsten Pomodoro starten')] }[t.phase];
-      el.innerHTML = `<span class="pomo-label small">${label}</span><span class="t"></span><span class="small name">${esc(name)}</span>
+      el.innerHTML = `<span class="pomo-label small">${fruitize(label)}</span><span class="t"></span><span class="small name">${esc(name)}</span>
         ${t.phase === 'ready' ? '' : `<button class="btn small icon" data-action="pomoPause" title="${t.pausedAt ? tr('Fortsetzen') : tr('Pausieren')}">${t.pausedAt ? '▶' : '⏸'}</button>`}
         <button class="btn small ${t.phase === 'ready' ? 'primary' : 'icon'}" data-action="pomoNext" title="${next[1]}">${next[0]}</button>
         <button class="btn small icon" data-action="stopTimer" title="${tr('Beenden & Zeit speichern')}">■</button>
@@ -4376,18 +4415,19 @@ function renderTimer(force = false) {
   }
 
   let text, title;
+  const fr = pomoFruit().e;
   if (!pomo) {
     text = fmtClock(stopwatchMs(t) / 1000);
     title = `${t.pausedAt ? '⏸' : '⏱️'} ${text} · ${name}`;
   } else if (t.phase === 'ready') {
-    text = `${t.count} 🍅`;
-    title = Math.floor(Date.now() / 1000) % 2 ? tr('✅ Pause vorbei!') : `🍅 ${name}`;
+    text = `${t.count} ${fr}`;
+    title = Math.floor(Date.now() / 1000) % 2 ? tr('✅ Pause vorbei!') : `${fr} ${name}`;
   } else {
     const now = t.pausedAt || Date.now();
     const left = (t.phaseEnd - now) / 1000;
     const total = (t.phaseEnd - t.phaseStart) / 1000;
     text = fmtClock(left);
-    title = `${t.phase === 'work' ? '🍅' : '☕'} ${text}${t.pausedAt ? ' ⏸' : ''} · ${name}`;
+    title = `${t.phase === 'work' ? fr : '☕'} ${text}${t.pausedAt ? ' ⏸' : ''} · ${name}`;
     el.querySelector('.pomo-bar > span').style.width = `${Math.min(100, (1 - left / total) * 100)}%`;
   }
   el.querySelector('.t').textContent = text;
@@ -4459,7 +4499,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function toast(msg, type = '') {
   const el = document.createElement('div');
   el.className = 'toast ' + type;
-  el.textContent = msg;
+  el.textContent = fruitize(msg);
   $('#toasts').appendChild(el);
   setTimeout(() => el.remove(), 3800);
 }
@@ -4738,9 +4778,9 @@ const ACHIEVEMENTS = [
   { id: 'streak_3', icon: '🔥', get name() { return tr('Warmgelaufen'); }, get desc() { return tr('3 Tage in Folge aktiv'); }, goal: 3, val: (x) => x.streak },
   { id: 'streak_7', icon: '📅', get name() { return tr('Eine Woche dran'); }, get desc() { return tr('7 Tage in Folge aktiv'); }, goal: 7, val: (x) => x.streak },
   { id: 'streak_30', icon: '🌋', get name() { return tr('Unaufhaltsam'); }, get desc() { return tr('30 Tage in Folge aktiv'); }, goal: 30, val: (x) => x.streak },
-  { id: 'pomo_1', icon: '🍅', get name() { return tr('Erster Pomodoro'); }, get desc() { return tr('Einen Pomodoro abgeschlossen'); }, goal: 1, val: (x) => x.pomodoros },
-  { id: 'pomo_10', icon: '🧺', get name() { return tr('Tomatenernte'); }, get desc() { return tr('10 Pomodoros abgeschlossen'); }, goal: 10, val: (x) => x.pomodoros },
-  { id: 'pomo_50', icon: '🚜', get name() { return tr('Tomatenfarm'); }, get desc() { return tr('50 Pomodoros abgeschlossen'); }, goal: 50, val: (x) => x.pomodoros },
+  { id: 'pomo_1', get icon() { return pomoFruit().e; }, get name() { return tr('Erster Pomodoro'); }, get desc() { return tr('Einen Pomodoro abgeschlossen'); }, goal: 1, val: (x) => x.pomodoros },
+  { id: 'pomo_10', icon: '🧺', get name() { return fruitName(1); }, get desc() { return tr('10 Pomodoros abgeschlossen'); }, goal: 10, val: (x) => x.pomodoros },
+  { id: 'pomo_50', icon: '🚜', get name() { return fruitName(2); }, get desc() { return tr('50 Pomodoros abgeschlossen'); }, goal: 50, val: (x) => x.pomodoros },
   { id: 'tasks_10', icon: '✅', get name() { return tr('Macher'); }, get desc() { return tr('10 Aufgaben erledigt'); }, goal: 10, val: (x) => x.tasks },
   { id: 'tasks_50', icon: '⚡', get name() { return tr('Abarbeiter'); }, get desc() { return tr('50 Aufgaben erledigt'); }, goal: 50, val: (x) => x.tasks },
   { id: 'milestone_1', icon: '🏁', get name() { return tr('Etappensieg'); }, get desc() { return tr('Ersten Meilenstein erreicht'); }, goal: 1, val: (x) => x.milestones },
@@ -4752,7 +4792,7 @@ const ACHIEVEMENTS = [
   { id: 'hours_250', icon: '🏔️', get name() { return tr('Gipfelstürmer'); }, get desc() { return tr('250 Stunden erfasst'); }, goal: 250, val: (x) => x.hours },
   { id: 'streak_14', icon: '📆', get name() { return tr('Zwei Wochen am Stück'); }, get desc() { return tr('14 Tage in Folge aktiv'); }, goal: 14, val: (x) => x.streak },
   { id: 'active_50', icon: '🗓️', get name() { return tr('Dranbleiber'); }, get desc() { return tr('An 50 verschiedenen Tagen aktiv'); }, goal: 50, val: (x) => x.activeDays },
-  { id: 'pomo_100', icon: '🏭', get name() { return tr('Tomatenimperium'); }, get desc() { return tr('100 Pomodoros abgeschlossen'); }, goal: 100, val: (x) => x.pomodoros },
+  { id: 'pomo_100', icon: '🏭', get name() { return fruitName(3); }, get desc() { return tr('100 Pomodoros abgeschlossen'); }, goal: 100, val: (x) => x.pomodoros },
   { id: 'tasks_100', icon: '🦾', get name() { return tr('Unermüdlich'); }, get desc() { return tr('100 Aufgaben erledigt'); }, goal: 100, val: (x) => x.tasks },
   { id: 'subtasks_25', icon: '🧩', get name() { return tr('Kleinkram-Profi'); }, get desc() { return tr('25 Unterpunkte abgehakt'); }, goal: 25, val: (x) => x.subtasks },
   { id: 'milestone_10', icon: '🧭', get name() { return tr('Kartograf'); }, get desc() { return tr('10 Meilensteine erreicht'); }, goal: 10, val: (x) => x.milestones },
@@ -4779,7 +4819,7 @@ const ACHIEVEMENTS = [
   { id: 's_early', icon: '🐦', get name() { return tr('Früher Vogel'); }, get desc() { return tr('Einen Timer zwischen 5 und 7 Uhr gestartet'); }, goal: 1, val: (x) => x.earlyStarts, secret: true },
   { id: 's_weekend', icon: '🏖️', get name() { return tr('Wochenendkrieger'); }, get desc() { return tr('An Samstag und Sonntag desselben Wochenendes Zeit erfasst'); }, goal: 1, val: (x) => x.weekend, secret: true },
   { id: 's_marathon', icon: '🏃', get name() { return tr('Sitzfleisch'); }, get desc() { return tr('Einen Zeiteintrag mit mindestens 4 Stunden erfasst'); }, goal: 1, val: (x) => x.longSession, secret: true },
-  { id: 's_pomo8', icon: '🥫', get name() { return tr('Tomaten-Marathon'); }, get desc() { return tr('8 Pomodoros in einer Sitzung geschafft'); }, goal: 1, val: (x) => x.pomoMarathon, secret: true },
+  { id: 's_pomo8', get icon() { return pomoFruit().jar; }, get name() { return fruitName(4); }, get desc() { return tr('8 Pomodoros in einer Sitzung geschafft'); }, goal: 1, val: (x) => x.pomoMarathon, secret: true },
   { id: 's_ontime', icon: '🚂', get name() { return tr('Pünktlich wie die Eisenbahn'); }, get desc() { return tr('3 Meilensteine bis zum Zieldatum erreicht'); }, goal: 3, val: (x) => x.onTime, secret: true },
   { id: 's_double', icon: '🌠', get name() { return tr('Übererfüllt'); }, get desc() { return tr('In einer Woche das doppelte Wochenziel geschafft'); }, goal: 1, val: (x) => x.doubleGoal, secret: true },
   { id: 's_phoenix', icon: '🌅', get name() { return tr('Phönix aus der Asche'); }, get desc() { return tr('Ein pausiertes Projekt wieder aktiviert'); }, goal: 1, val: (x) => x.reactivated, secret: true },

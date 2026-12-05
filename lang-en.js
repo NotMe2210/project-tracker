@@ -1592,4 +1592,7 @@ I18N.en = {
   "Ziehen zum Verschieben": "Drag to reorder",
   "Unterpunkt verschieben": "Move subtask",
   "Mehr anzeigen ({n} weitere)": "Show more ({n} more)",
+  "Dein Pomodoro-Symbol": "Your pomodoro icon",
+  "Statt der Tomate dein Lieblingsobst oder -gemüse – auch die Pomodoro-Erfolge richten sich danach.": "Your favourite fruit or vegetable instead of the tomato – the pomodoro achievements follow suit.",
+  "Pomodoro-Symbol: {name}": "Pomodoro icon: {name}",
 };

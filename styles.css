@@ -2035,3 +2035,15 @@ html.style-glass.proj-tint {
 
 /* Lange Listen: „Mehr anzeigen“ */
 .show-more { display: flex; margin: 8px auto 2px; }
+
+/* Pomodoro: Lieblingsfrucht als Symbol */
+.fruit-pick { margin: 4px 0 14px; }
+.fruit-pick .field-label { font-weight: 600; font-size: .9rem; margin-bottom: 6px; }
+.fruit-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.fruit-btn { width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border-radius: 14px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); transition: transform .12s, background .15s; }
+.fruit-btn .ic { width: 24px; height: 24px; vertical-align: 0; }
+.fruit-btn:hover { transform: translateY(-1px); }
+.fruit-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent); }
+html.style-glass .fruit-btn { background: var(--lg-glass-soft); border-color: var(--lg-edge-dim); border-radius: 999px; }
+html.style-glass .fruit-btn.active { background: color-mix(in srgb, var(--primary) 18%, transparent); border-color: var(--primary); }
