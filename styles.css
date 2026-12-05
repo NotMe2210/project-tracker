@@ -1565,8 +1565,14 @@ html.style-glass[data-theme="dark"] {
 }
 
 /* Hintergrund auf dem ganzen Fenster (html), nicht nur so hoch wie der Inhalt (body) */
-html.style-glass { background: var(--lg-bg), var(--lg-page); background-attachment: fixed; min-height: 100%; }
+/* Als eigene, fest stehende Ebene statt background-attachment: fixed – das ignoriert iOS Safari
+   (der Verlauf würde mitscrollen bzw. beim Überziehen der Seite verrutschen). */
+html.style-glass { --lg-full: var(--lg-bg), var(--lg-page); background: var(--lg-page); min-height: 100%; }
 html.style-glass body { background: transparent; }
+html.style-glass body::after {
+  content: ''; position: fixed; left: 0; right: 0; top: 0; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;
+  background: var(--lg-full);
+}
 
 /* :where() = Spezifität 0 – gezieltere Regeln weiter unten (aktive Chips, Dialog, Timer …) gewinnen */
 html.style-glass :where(.card, .stat, .project-card, .kb-card, .popover, dialog, .backup-bar, .toast, .timer-indicator, .segmented, .chip,
@@ -1804,8 +1810,7 @@ h1 .ic, h2 .ic, h3 .ic { color: var(--primary); margin-right: 2px; }
 html.style-glass.proj-tint .page-head::before { display: none; }
 .proj-tint .project-title .dot-color { box-shadow: 0 0 0 4px color-mix(in srgb, var(--proj) 25%, transparent); }
 html.style-glass.proj-tint {
-  background: radial-gradient(70vmax 55vmax at 50% -10%, color-mix(in srgb, var(--proj) 45%, transparent), transparent 60%), var(--lg-bg), var(--lg-page);
-  background-attachment: fixed;
+  --lg-full: radial-gradient(70vmax 55vmax at 50% -10%, color-mix(in srgb, var(--proj) 45%, transparent), transparent 60%), var(--lg-bg), var(--lg-page);
 }
 
 /* 9 · Leere Bereiche mit Symbol */
@@ -1946,13 +1951,13 @@ html.style-glass.proj-tint {
   html.style-glass .topbar { top: calc(env(safe-area-inset-top) + 6px); margin: calc(env(safe-area-inset-top) + 6px) 10px 0; padding: 6px 6px 6px 16px; }
   /* dicht genug, dass darunter scrollender Text nicht durchscheint (der Weichzeichner greift hier nicht) */
   html.style-glass .topbar::before { background-color: color-mix(in srgb, var(--lg-page) 86%, transparent); }
-  /* Statusleiste: ruhiger Seitenhintergrund mit weichem Übergang statt verwischtem Inhalt */
+  /* Statusleiste: genau derselbe Seitenhintergrund wie die feste Ebene dahinter (gleiche Größe, oben angelegt),
+     reicht nur knapp hinter die Kopfleiste und liegt unter ihr, verwischt sie also nicht. */
   html.style-glass body::before {
-    content: ''; position: fixed; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 30px); z-index: 9; pointer-events: none;
-    background: var(--lg-bg), var(--lg-page); background-attachment: fixed;
-    -webkit-mask-image: linear-gradient(#000 calc(100% - 8px), transparent); mask-image: linear-gradient(#000 calc(100% - 8px), transparent);
+    content: ''; position: fixed; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 18px); z-index: 9; pointer-events: none; /* unter der Kapsel (z-index 10) – bis zu ihrer Oberkante deckend */
+    background: var(--lg-full); background-repeat: no-repeat; background-position: 0 0; background-size: 100% 100vh; background-size: 100% 100lvh;
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), transparent); mask-image: linear-gradient(#000 calc(100% - 10px), transparent);
   }
-  html.style-glass.proj-tint body::before { background: radial-gradient(70vmax 55vmax at 50% -10%, color-mix(in srgb, var(--proj) 45%, transparent), transparent 60%), var(--lg-bg), var(--lg-page); background-attachment: fixed; }
   html:not(.style-glass) body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: env(safe-area-inset-top); z-index: 11; background: var(--surface); pointer-events: none; }
 
   /* Kopfleiste: Nebenknöpfe als schlichte Symbole statt umrandeter Kapseln */

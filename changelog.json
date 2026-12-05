@@ -2,6 +2,18 @@
   "repo": "https://github.com/NotMe2210/project-tracker",
   "entries": [
     {
+      "version": "2026.12.5-1",
+      "date": "2026-12-05",
+      "de": [
+        "📱 iPhone (Glas-Stil): Die Fläche hinter der Statusleiste reicht nicht mehr über die Kopfleiste und verwischt den Titel nicht mehr",
+        "📱 iPhone (Glas-Stil): Der Hintergrund steht fest – kein farbiger Streifen mehr, wenn man die Seite über den Anfang hinaus zieht"
+      ],
+      "en": [
+        "📱 iPhone (Glass style): the area behind the status bar no longer reaches over the header and no longer blurs the title",
+        "📱 iPhone (Glass style): the background now stays put – no more coloured strip when pulling the page past its start"
+      ]
+    },
+    {
       "version": "2026.11.30-1",
       "date": "2026-11-30",
       "de": [
