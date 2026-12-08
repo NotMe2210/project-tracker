@@ -1686,4 +1686,8 @@ I18N.en = {
   "(+ {n} Tage Mindestpuffer eingeplant)": "(+ {n} days minimum buffer planned)",
   "{n} Tag Mindestpuffer": "{n} day minimum buffer",
   "{n} Tage Mindestpuffer": "{n} days minimum buffer",
+  "begonnen am {date}": "started on {date}",
+  "begonnen": "started",
+  "„{title}“ hat schon am {date} begonnen – der Start lässt sich nicht mehr verschieben. Ziehe am rechten Rand, um die Dauer zu ändern.": "“{title}” already started on {date} – its start can no longer be moved. Drag the right edge to change the duration.",
+  "🗑 Klicken = Verknüpfung löschen": "🗑 Click = delete link",
 };
