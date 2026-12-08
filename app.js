@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.5-17';
+const APP_VERSION = '2026.12.8-4';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -2051,7 +2051,7 @@ function spawnRecurrence(t) {
   const ms = t.milestoneId && data.milestones.find((m) => m.id === t.milestoneId && !m.done);
   const next = {
     id: uid(), projectId: t.projectId, title: t.title, priority: t.priority, dueDate: due, repeat: t.repeat,
-    notes: t.notes || '', estimate: t.estimate || null, duration: t.duration || null, assignees: [...(t.assignees || [])],
+    notes: t.notes || '', estimate: t.estimate || null, duration: t.duration || null, bufferMin: t.bufferMin || null, assignees: [...(t.assignees || [])],
     milestoneId: ms ? ms.id : null, subtasks: (t.subtasks || []).map((st) => ({ id: uid(), title: st.title, done: false, doneAt: null })),
     done: false, doneAt: null, status: 'open', createdAt: new Date().toISOString(),
   };
@@ -2539,18 +2539,7 @@ function projectTime(p) {
   const total = sum(entries, (e) => e.minutes);
   return `${taskTimeCard(p, total)}<section class="card">
     <div class="card-head"><h2>${tr('Zeiteinträge')} · ${fmtHours(total)}</h2><span class="btn-row"><button class="btn small" data-action="importCsv" data-id="${p.id}" title="${tr('Zeit & Investitionen aus CSV importieren')}">⬆ CSV</button><button class="btn primary small" data-action="addTime" data-id="${p.id}">${tr('+ Zeit')}</button></span></div>
-    ${entries.length ? `<ul class="list">${entries.map((e) => `
-      <li>
-        <div class="grow">
-          <div class="title">${esc(entryTitle(e))}</div>
-          <div class="meta"><span class="amount">⏱️ ${fmtDuration(e.minutes)}</span>${e.autoTitle ? '' : `<span>${esc(autoTimeTitle(e.date))}</span>`}${entryTaskLabel(e)}</div>
-          ${e.description ? `<div class="entry-desc">${esc(e.description)}</div>` : ''}
-        </div>
-        <div class="actions">
-          <button class="btn ghost icon" data-action="editTime" data-id="${e.id}" title="${tr('Bearbeiten')}">✎</button>
-          <button class="btn ghost icon danger" data-action="deleteTime" data-id="${e.id}" title="${tr('Löschen')}">🗑</button>
-        </div>
-      </li>`).join('')}</ul>` : `<div class="empty">${tr('Noch keine Zeit erfasst. Starte den Timer oder trage Zeit manuell ein.')}</div>`}
+    ${entries.length ? investmentMonths(p.id, entries, 'time') : `<div class="empty">${tr('Noch keine Zeit erfasst. Starte den Timer oder trage Zeit manuell ein.')}</div>`}
   </section>`;
 }
 
@@ -2610,8 +2599,23 @@ function projectInvestments(p) {
 /* Investitionen nach Monat gruppiert: aktueller Monat aufgeklappt, ältere eingeklappt mit Monatssumme.
    Selbst auf- oder zugeklappte Monate bleiben so, bis die Seite neu geladen wird. */
 const invMonthState = new Map(); // `${pid}|YYYY-MM` → true (offen) / false (zu)
+function timeEntryItem(e) {
+  return `
+        <li>
+          <div class="grow">
+            <div class="title">${esc(entryTitle(e))}</div>
+            <div class="meta"><span class="amount">⏱️ ${fmtDuration(e.minutes)}</span>${e.autoTitle ? '' : `<span>${esc(autoTimeTitle(e.date))}</span>`}${entryTaskLabel(e)}</div>
+            ${e.description ? `<div class="entry-desc">${esc(e.description)}</div>` : ''}
+          </div>
+          <div class="actions">
+            <button class="btn ghost icon" data-action="editTime" data-id="${e.id}" title="${tr('Bearbeiten')}">✎</button>
+            <button class="btn ghost icon danger" data-action="deleteTime" data-id="${e.id}" title="${tr('Löschen')}">🗑</button>
+          </div>
+        </li>`;
+}
+/** kind: 'inv' (Investitionen), 'income' (Einnahmen) oder 'time' (Zeiteinträge) */
 function investmentMonths(pid, items, kind = 'inv') {
-  const inc = kind === 'income';
+  const inc = kind === 'income', time = kind === 'time';
   const current = todayISO().slice(0, 7);
   const groups = new Map();
   items.forEach((e) => { const k = (e.date || '').slice(0, 7); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); });
@@ -2621,9 +2625,9 @@ function investmentMonths(pid, items, kind = 'inv') {
     const name = month ? new Date(`${month}-01T00:00:00`).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }) : '–';
     return `<details class="inv-month" data-inv-month="${esc(key)}" ${open ? 'open' : ''}>
       <summary><span class="inv-month-name">${esc(name)}${month === current ? ` <span class="badge aktiv">${tr('aktueller Monat')}</span>` : ''}</span>
-        <span class="small muted">${inc ? trp(list.length, '{n} Einnahme', '{n} Einnahmen') : trp(list.length, '{n} Investition', '{n} Investitionen')}</span>
-        <span class="amount">${fmtEUR(sum(list, (e) => e.amount))}</span></summary>
-      <ul class="list">${list.map((e) => `
+        <span class="small muted">${time ? trp(list.length, '{n} Eintrag', '{n} Einträge') : inc ? trp(list.length, '{n} Einnahme', '{n} Einnahmen') : trp(list.length, '{n} Investition', '{n} Investitionen')}</span>
+        <span class="amount">${time ? fmtDuration(sum(list, (e) => e.minutes)) : fmtEUR(sum(list, (e) => e.amount))}</span></summary>
+      <ul class="list">${time ? list.map(timeEntryItem).join('') : list.map((e) => `
         <li>
           <div class="grow"><div class="title">${esc(e.description)}</div><div class="meta">${fmtDate(e.date)} <span class="badge">${esc(e.category || tr('Sonstiges'))}</span>${e.recurringId ? ` <span class="badge" title="${tr('Wiederkehrende Zahlung')}">🔁</span>` : ''}</div></div>
           <span class="amount ${inc ? 'pos' : ''}">${inc ? '+' : ''}${fmtEUR(e.amount)}</span>
@@ -4451,14 +4455,17 @@ function taskForm(t) {
     fields.push({ name: 'milestoneId', label: tr('Meilenstein'), type: 'select', value: t.milestoneId || '', options: [{ value: '', label: tr('– keiner –') }, ...opts.map((m) => ({ value: m.id, label: m.title }))] });
   }
   if (data.people.length || data.teams.length) fields.push(assigneeField(pid, t.assignees));
-  fields.push({ name: 'repeat', label: tr('Wiederholen'), type: 'select', half: COARSE, // PC: Aufwand braucht die volle Breite value: t.repeat || '',
+  // PC: „Aufwand“ braucht die volle Breite, daher „Wiederholen“ nur auf Touch-Geräten halb breit
+  fields.push({ name: 'repeat', label: tr('Wiederholen'), type: 'select', half: COARSE, value: t.repeat || '',
     options: REPEATS.map((r) => ({ value: r.value, label: r.label })), hint: tr('Beim Abhaken entsteht die nächste Aufgabe') });
   fields.push({ name: 'estimate', label: tr('Geschätzter Aufwand'), type: 'duration', half: COARSE, placeholder: '2:00', maxHours: 99,
     value: t.estimate ? fmtHM(t.estimate) : '', hint: t.id && taskMinutes(t.id) ? tr('Bisher gebucht: {d}', { d: fmtDuration(taskMinutes(t.id)) }) : tr('Arbeitszeit – wird mit der gebuchten Zeit verglichen') });
   // Planung (optional): Dauer, frühester Start, Vorgänger → Zeitplan & kritischer Pfad
   fields.push({ name: 'duration', label: tr('Dauer (Arbeitstage)'), type: 'number', value: t.duration, placeholder: '1', half: true,
     hint: tr('Für Zeitplan & kritischen Pfad – leer = 1 Tag') });
-  fields.push({ name: 'startAfter', label: tr('Frühester Start'), type: 'date', value: t.startAfter, half: true, hint: tr('optional') });
+  fields.push({ name: 'bufferMin', label: tr('Mindestpuffer (Arbeitstage)'), type: 'number', value: t.bufferMin, placeholder: '0', half: true,
+    hint: tr('Reserve nach der Aufgabe, z. B. für Lieferzeiten – Nachfolger starten erst danach') });
+  fields.push({ name: 'startAfter', label: tr('Frühester Start'), type: 'date', value: t.startAfter, hint: tr('optional') });
   const others = sortTasks(data.tasks.filter((x) => x.projectId === pid && x.id !== t.id));
   if (others.length) fields.push({ name: 'dependsOn', label: tr('Vorgänger – startet erst, wenn diese erledigt sind'), value: t.dependsOn || [],
     type: 'checks', options: others.map((x) => ({ value: x.id, label: `${x.done ? '✓ ' : ''}${x.title}` })),
@@ -4475,6 +4482,7 @@ function taskForm(t) {
       v.repeat = v.repeat || null;
       v.duration = v.duration ? Math.max(1, Math.round(v.duration)) : null;
       v.startAfter = v.startAfter || null;
+      v.bufferMin = v.bufferMin > 0 ? Math.round(v.bufferMin) : null;
       if (v.dependsOn && t.id && wouldCycle(t.id, v.dependsOn)) return tr('Diese Vorgänger würden eine Kreisabhängigkeit erzeugen (die Aufgaben warten gegenseitig aufeinander).');
       let task = t;
       if (isNew) { task = { id: uid(), projectId: pid, done: false, doneAt: null, createdAt: new Date().toISOString(), ...v }; data.tasks.push(task); }
@@ -5621,7 +5629,12 @@ function parseQuick(text, defaultPid) {
   s = s.replace(/\s#(\S+)/g, (m, tok) => { const p = findQuickProject(tok); if (p) { out.projectId = p.id; return ' '; } out.problems.push(tr('Kein Projekt passt zu „#{t}“.', { t: tok })); return ' '; });
   s = s.replace(/\s!(hoch|high|mittel|medium|niedrig|low|[hmnl])?(?=\s)/i, (m, tok) => { out.priority = tok ? QUICK_PRIO[tok.toLowerCase()] : 'hoch'; return ' '; });
   s = s.replace(/\s@(\S+)/, (m, tok) => { const d = parseQuickDate(tok); if (d) { out.date = d; return ' '; } out.problems.push(tr('Datum „@{t}“ nicht erkannt.', { t: tok })); return ' '; });
-  s = s.replace(/\s~(\S+)(?=\s)/, (m, tok) => { const v = parseDuration(tok); if (v) { out.estimate = v; return ' '; } return m; });
+  // Geschätzter Aufwand: ~2h, ≈2h (Mac: Wahl+X), ca. 2h / ca 2h, approx 2h. ~ und ≈ dürfen auch allein vor der Zahl stehen.
+  // Bei „ca.“ nur mit Einheit oder h:mm – sonst wäre „Akku ca. 2 Stück“ ein Aufwand von 2 Std.
+  s = s.replace(/\s(?:([~≈])\s?|(?:ca|approx)\.?\s?)(\d[\d.,:]*(?:\s?(?:h|std|min|m))?)(?=\s)/i, (m, sym, tok) => {
+    if (!sym && !/^(\d{1,2}:\d{2}|\d+(?:[.,]\d+)?\s?(?:h|std|min|m))$/i.test(tok)) return m;
+    const v = parseDuration(tok); if (v) { out.estimate = v; return ' '; } return m;
+  });
   if (out.kind !== 'note') {
     s = s.replace(/\s(\+)?(?:€\s?(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s?(?:€|eur|euro)(?=\s))/i, (m, plus, a1, a2) => {
       out.amount = Number(String(a1 || a2).replace(',', '.')); out.kind = plus ? 'income' : 'investment'; return ' ';
@@ -5678,6 +5691,26 @@ function defaultQuickProject() {
   return (r.view === 'projekt' && live(r.id)) || live(last) || liveProjects().find((p) => p.status === 'aktiv')?.id || liveProjects()[0]?.id || null;
 }
 
+const QUICK_HELP_KEY = 'projekttracker.ui.quickHelp'; // „So funktioniert’s“ standardmäßig offen, merkt sich Zuklappen
+const quickHelpOpen = () => { try { return localStorage.getItem(QUICK_HELP_KEY) !== '0'; } catch { return true; } };
+/** Beispiele zum Antippen: übernehmen den Text ins Eingabefeld (mit echtem Projektkürzel) */
+function quickExamplesHTML(defPid) {
+  const p = getProject(defPid) || data.projects.find((x) => !x.archived);
+  const tag = `#${(p?.name || 'projekt').split(/\s+/)[0].toLocaleLowerCase(LOCALE).replace(/[^\p{L}\p{N}_-]/gu, '') || 'projekt'}`;
+  const ex = (code, what) => `<li><button type="button" class="quick-ex" data-quick-ex="${esc(code)}" title="${tr('In das Eingabefeld übernehmen')}"><code>${esc(code)}</code></button><span>${what}</span></li>`;
+  return `<div class="quick-examples">
+    <div class="quick-sub small muted">${tr('Einfach')}</div>
+    <ul>${ex(tr('Angebot schreiben'), tr('Aufgabe im aktuellen Projekt'))}
+      ${ex('45min', tr('45 Minuten Arbeitszeit für heute erfassen'))}
+      ${ex(tr('> Idee: Logo in Blau'), tr('Notiz im Logbuch'))}</ul>
+    <div class="quick-sub small muted">${tr('Ausführlich')}</div>
+    <ul>${ex(`${tr('Fotos bearbeiten')} ${tag} @fr !hoch ${LANG === 'de' ? 'ca. 2h' : '~2h'}`, tr('Aufgabe in {p}, fällig Freitag, hohe Priorität, geschätzt 2 Std', { p: esc(p?.name || tag) }))}
+      ${ex(`${tr('Lackieren vorbereitet')} 1:30 ${tag} @gestern`, tr('1 Std 30 Min für gestern buchen, mit Titel'))}
+      ${ex(`${tr('Schleifpapier')} 12,90€ ${tag}`, tr('Investition über 12,90 € mit Beschreibung'))}
+      ${ex(`${tr('Teile verkauft')} +120€ ${tag} @heute`, tr('Einnahme über 120 €'))}</ul>
+    <div class="small muted">${tr('Antippen übernimmt das Beispiel – dann anpassen und mit Enter anlegen.')}</div>
+  </div>`;
+}
 function openQuickAdd(prefill = '') {
   if ($('#modal').open) return;
   closePopover(); hideTip();
@@ -5689,13 +5722,15 @@ function openQuickAdd(prefill = '') {
       <button type="button" class="btn ghost icon quick-close" aria-label="${tr('Schließen')}" title="${tr('Schließen')}">✕</button></div>
     <div class="quick-preview" aria-live="polite"></div>
     <ul class="quick-done list"></ul>
-    <details class="quick-help"><summary>${tr('So funktioniert’s')}</summary>
+    <details class="quick-help" ${quickHelpOpen() ? 'open' : ''}><summary>${tr('So funktioniert’s')}</summary>
+      ${quickExamplesHTML(defPid)}
+      <div class="quick-sub small muted">${tr('Alle Befehle')}</div>
       <table class="small"><tbody>
         <tr><td><code>Text</code></td><td>${tr('Aufgabe')}</td></tr>
         <tr><td><code>#shop</code></td><td>${tr('Projekt (Anfang des Namens genügt)')}</td></tr>
         <tr><td><code>@heute @morgen @fr @24.12. @+3</code></td><td>${tr('Fälligkeit bzw. Datum')}</td></tr>
         <tr><td><code>!hoch !mittel !niedrig</code></td><td>${tr('Priorität (nur ! = hoch)')}</td></tr>
-        <tr><td><code>~2h</code></td><td>${tr('geschätzter Aufwand einer Aufgabe')}</td></tr>
+        <tr><td><code>${LANG === 'de' ? 'ca. 2h · ~2h · ≈2h' : '~2h · approx 2h · ≈2h'}</code></td><td>${tr('geschätzter Aufwand einer Aufgabe')}</td></tr>
         <tr><td><code>1:30 · 45min · 2h</code></td><td>${tr('Zeit erfassen')}</td></tr>
         <tr><td><code>12,90€</code></td><td>${tr('Investition')}</td></tr>
         <tr><td><code>+120€</code></td><td>${tr('Einnahme')}</td></tr>
@@ -5709,6 +5744,8 @@ function openQuickAdd(prefill = '') {
     prev.innerHTML = v ? quickPreview(parseQuick(v, defPid)) : `<div class="small muted">${defPid ? tr('Ohne #projekt landet alles in „{name}“.', { name: esc(getProject(defPid).name) }) : tr('Füge ein Projekt mit #name hinzu.')}</div>`;
   };
   input.addEventListener('input', update);
+  dlg.querySelectorAll('[data-quick-ex]').forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.quickEx; update(); input.focus(); }));
+  dlg.querySelector('.quick-help').addEventListener('toggle', (e) => { try { localStorage.setItem(QUICK_HELP_KEY, e.target.open ? '1' : '0'); } catch { /* egal */ } });
   dlg.querySelector('.quick-close').addEventListener('click', () => dlg.close());
   input.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing) return;
@@ -7571,16 +7608,18 @@ function planProject(pid) {
     const dur = taskDuration(t);
     if (t.done) {
       const ef = prevWorkday(t.doneAt || todayISO());
-      plan.set(t.id, { es: shiftWorkdays(ef, -(dur - 1)), ef, dur, done: true, slack: null });
+      plan.set(t.id, { es: shiftWorkdays(ef, -(dur - 1)), ef, bf: ef, buf: 0, dur, done: true, slack: null });
       continue;
     }
     let es = today;
     if (t.startAfter) es = maxIso(es, nextWorkday(t.startAfter));
-    okPreds(t).forEach((id) => { const pp = plan.get(id); if (pp) es = maxIso(es, nextWorkday(pp.ef, false)); });
-    plan.set(t.id, { es, ef: shiftWorkdays(es, dur - 1), dur, done: false });
+    okPreds(t).forEach((id) => { const pp = plan.get(id); if (pp) es = maxIso(es, nextWorkday(pp.bf, false)); });
+    const ef = shiftWorkdays(es, dur - 1), buf = Math.max(0, Math.round(+t.bufferMin || 0));
+    // bf = Ende des Mindestpuffers: Nachfolger und Meilenstein-Prognose rechnen ab hier
+    plan.set(t.id, { es, ef, bf: buf ? shiftWorkdays(ef, buf) : ef, buf, dur, done: false });
   }
   const open = order.filter((t) => !t.done);
-  const end = open.reduce((m, t) => maxIso(m, plan.get(t.id).ef), today);
+  const end = open.reduce((m, t) => maxIso(m, plan.get(t.id).bf), today);
 
   // Rückwärts: spätestes Ende / spätester Start
   for (const t of [...order].reverse()) {
@@ -7594,6 +7633,8 @@ function planProject(pid) {
     if (ms && !ms.done && ms.dueDate) take(prevWorkday(ms.dueDate), { kind: 'ms', id: ms.id, date: ms.dueDate });
     if (p?.targetDate) take(prevWorkday(p.targetDate), { kind: 'target', date: p.targetDate });
     if (!lf) { lf = end; why = { kind: 'end', date: end }; }
+    pl.lbf = lf; // spätestes Ende inkl. Mindestpuffer
+    if (pl.buf) lf = shiftWorkdays(lf, -pl.buf); // der Mindestpuffer muss vor der Bedingung Platz haben
     pl.lf = lf;
     pl.why = why;
     pl.ls = shiftWorkdays(lf, -(pl.dur - 1));
@@ -7609,14 +7650,14 @@ function planProject(pid) {
   data.milestones.filter((m) => m.projectId === pid && !m.done).forEach((m) => {
     const mt = open.filter((t) => t.milestoneId === m.id);
     if (!mt.length) return;
-    const forecast = mt.reduce((mx, t) => maxIso(mx, plan.get(t.id).ef), '0000');
+    const forecast = mt.reduce((mx, t) => maxIso(mx, plan.get(t.id).bf), '0000');
     const late = m.dueDate && forecast > prevWorkday(m.dueDate) ? workdaysBetween(prevWorkday(m.dueDate), forecast) : 0;
     milestones.set(m.id, { forecast, late });
   });
   const projectLate = p?.targetDate && open.length && end > prevWorkday(p.targetDate) ? workdaysBetween(prevWorkday(p.targetDate), end) : 0;
   const result = {
     plan, cyclic, end, minSlack, milestones, projectLate, openCount: open.length,
-    used: tasks.some((t) => t.duration || t.startAfter || (t.dependsOn || []).length),
+    used: tasks.some((t) => t.duration || t.startAfter || t.bufferMin || (t.dependsOn || []).length),
     criticalPath: open.filter((t) => plan.get(t.id).critical).sort((a, b) => plan.get(a.id).es.localeCompare(plan.get(b.id).es)),
   };
   planCache.set(pid, result);
@@ -7636,8 +7677,9 @@ function critReason(x) {
     target: () => tr('Zieltermin des Projekts ist am {date}.', { date: fmtDate(w.date) }),
     end: () => tr('Längste Kette im Projekt: Jede Verzögerung verschiebt das voraussichtliche Projektende ({date}).', { date: fmtDate(w.date) }),
   }[w.kind]?.() || '';
-  if (x.slack < 0) return `${trp(-x.slack, '{n} Arbeitstag zu spät:', '{n} Arbeitstage zu spät:')} ${base}`;
-  if (x.slack === 0) return `${tr('Kein Puffer:')} ${base}`;
+  const bufNote = x.buf ? ` ${trp(x.buf, '(+ {n} Tag Mindestpuffer eingeplant)', '(+ {n} Tage Mindestpuffer eingeplant)')}` : '';
+  if (x.slack < 0) return `${trp(-x.slack, '{n} Arbeitstag zu spät:', '{n} Arbeitstage zu spät:')} ${base}${bufNote}`;
+  if (x.slack === 0) return `${tr('Kein Puffer:')} ${base}${bufNote}`;
   // Mit Puffer: nur sagen, bis wohin er reicht
   const until = {
     succ: () => tr('bis Nachfolger „{title}“ starten muss', { title: name(w.id, data.tasks) }),
@@ -7645,7 +7687,7 @@ function critReason(x) {
     target: () => tr('bis zum Zieltermin ({date})', { date: fmtDate(w.date) }),
     end: () => tr('bis zum voraussichtlichen Projektende ({date})', { date: fmtDate(w.date) }),
   }[w.kind]?.() || '';
-  return `${trp(x.slack, '{n} Tag Puffer', '{n} Tage Puffer')} ${until}`;
+  return `${trp(x.slack, '{n} Tag Puffer', '{n} Tage Puffer')} ${until}${bufNote}`;
 }
 
 /** Planungsangaben an einer Aufgabe (nur wenn im Projekt geplant wird) */
@@ -7676,7 +7718,7 @@ function projectSchedule(p) {
   const tasks = data.tasks.filter((t) => t.projectId === p.id);
   const rows = tasks.filter((t) => pl.plan.has(t.id)).sort((a, b) => Number(a.done) - Number(b.done) || pl.plan.get(a.id).es.localeCompare(pl.plan.get(b.id).es));
   const title = (id) => esc(data.tasks.find((x) => x.id === id)?.title || '–');
-  const intro = `<p class="small muted">${tr('Trage bei Aufgaben eine <b>Dauer</b> (Arbeitstage) und <b>Vorgänger</b> ein („startet erst, wenn … erledigt ist“). Protrac berechnet daraus, wann jede Aufgabe frühestens starten kann, wie viel <b>Puffer</b> sie hat und welche Aufgaben auf dem <b>kritischen Pfad</b> liegen – also das Projektende bzw. einen Meilenstein direkt verschieben, wenn sie sich verzögern.')} ${tr('Puffer zählt bis zum Zieldatum des Meilensteins bzw. Zieltermin des Projekts, sonst bis zum voraussichtlichen Projektende.')}</p>`;
+  const intro = `<p class="small muted">${tr('Trage bei Aufgaben eine <b>Dauer</b> (Arbeitstage) und <b>Vorgänger</b> ein („startet erst, wenn … erledigt ist“). Protrac berechnet daraus, wann jede Aufgabe frühestens starten kann, wie viel <b>Puffer</b> sie hat und welche Aufgaben auf dem <b>kritischen Pfad</b> liegen – also das Projektende bzw. einen Meilenstein direkt verschieben, wenn sie sich verzögern.')} ${tr('Puffer zählt bis zum Zieldatum des Meilensteins bzw. Zieltermin des Projekts, sonst bis zum voraussichtlichen Projektende.')} ${tr('Mit einem <b>Mindestpuffer</b> reservierst du nach einer Aufgabe feste Tage, z. B. für Lieferzeiten – er wird eingeplant, der übrige Puffer weiter angezeigt.')}</p>`;
   const weekendToggle = settingToggle('planWeekends', !!data.settings.planWeekends, tr('Wochenenden als Arbeitstage zählen'), '');
   if (!tasks.length) return `<section class="card"><h2>🗓 ${tr('Zeitplan')}</h2>${intro}<div class="empty">${tr('Noch keine Aufgaben.')}</div></section>`;
   const late = pl.projectLate;
@@ -7709,7 +7751,7 @@ function projectSchedule(p) {
           ${!t.done && x.critical ? `<div class="small crit-why">${esc(critReason(x))}</div>` : ''}</td>
         <td class="num" data-label="${tr('Dauer')}">${trp(x.dur, '{n} Tag', '{n} Tage')}</td>
         <td data-label="${tr('Start')}">${fmtDate(x.es)}</td><td data-label="${tr('Ende')}">${t.done ? tr('erledigt {when}', { when: fmtDate(t.doneAt) }) : fmtDate(x.ef)}</td>
-        <td class="num" data-label="${tr('Puffer')}" title="${t.done ? '' : esc(critReason(x))}">${t.done ? '–' : x.critical ? `<b>${x.slack}</b>` : x.slack}</td>
+        <td class="num" data-label="${tr('Puffer')}" title="${t.done ? '' : esc(critReason(x))}">${t.done ? '–' : x.critical ? `<b>${x.slack}</b>` : x.slack}${!t.done && x.buf ? ` <span class="badge buf" title="${esc(trp(x.buf, '{n} Tag Mindestpuffer', '{n} Tage Mindestpuffer'))}">+${x.buf}</span>` : ''}</td>
         <td class="small pt-deps ${(t.dependsOn || []).length ? '' : 'pt-empty'}" data-label="${tr('Vorgänger')}">${(t.dependsOn || []).map(title).join(', ') || '–'}</td>
         <td class="pt-edit"><button class="btn ghost icon" data-action="editTask" data-id="${t.id}" title="${tr('Bearbeiten')}">✎</button></td></tr>`; }).join('')}</tbody>
     </table></div>
@@ -8341,7 +8383,7 @@ function projectBlueprint(p) {
     project,
     milestones: sortMilestonesOf(p.id).map((m) => ({ k: m.id, title: m.title, description: m.description || '', due: dayOffset(base, m.dueDate), assignees: m.assignees || [] })),
     tasks: data.tasks.filter((t) => t.projectId === p.id).map((t) => ({
-      k: t.id, title: t.title, priority: t.priority, notes: t.notes || '', estimate: t.estimate || null, duration: t.duration || null, repeat: t.repeat || null,
+      k: t.id, title: t.title, priority: t.priority, notes: t.notes || '', estimate: t.estimate || null, duration: t.duration || null, bufferMin: t.bufferMin || null, repeat: t.repeat || null,
       assignees: t.assignees || [], ms: t.milestoneId || null, deps: t.dependsOn || [], subtasks: (t.subtasks || []).map((st) => st.title),
       due: dayOffset(base, t.dueDate), start: dayOffset(base, t.startAfter),
     })),
@@ -8363,7 +8405,7 @@ function applyBlueprint(np, bp, start) {
   (bp.tasks || []).forEach((t) => { tMap[t.k] = uid(); });
   const tasks = (bp.tasks || []).map((t) => ({
     id: tMap[t.k], projectId: np.id, title: t.title, priority: t.priority || 'mittel', notes: t.notes || '', estimate: t.estimate || null,
-    duration: t.duration || null, repeat: t.repeat || null, assignees: [...(t.assignees || [])], milestoneId: msMap[t.ms] || null,
+    duration: t.duration || null, bufferMin: t.bufferMin || null, repeat: t.repeat || null, assignees: [...(t.assignees || [])], milestoneId: msMap[t.ms] || null,
     dependsOn: (t.deps || []).map((k) => tMap[k]).filter(Boolean), subtasks: (t.subtasks || []).map((title) => ({ id: uid(), title, done: false, doneAt: null })),
     dueDate: fromOffset(start, t.due), startAfter: fromOffset(start, t.start), done: false, doneAt: null, status: 'open', createdAt: new Date().toISOString(),
   }));
@@ -8939,6 +8981,21 @@ const GANTT_ROW = 34;
 let ganttZoom = (() => { try { const v = localStorage.getItem('projekttracker.ui.ganttZoom'); return GANTT_PX[v] ? v : 'day'; } catch { return 'day'; } })();
 const ganttScroll = new Map(); // Scrollposition je Projekt (bleibt beim Neuzeichnen erhalten)
 
+/** Rechtwinkliger Linienzug mit leicht gerundeten Ecken (für die Abhängigkeitspfeile) */
+function roundedPath(pts, r) {
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px0, py0] = pts[i - 1], [cx, cy] = pts[i], [nx, ny] = pts[i + 1];
+    const l1 = Math.hypot(cx - px0, cy - py0), l2 = Math.hypot(nx - cx, ny - cy);
+    const k = Math.min(r, l1 / 2, l2 / 2);
+    if (!k) { d += ` L${cx},${cy}`; continue; }
+    const ax = cx - ((cx - px0) / l1) * k, ay = cy - ((cy - py0) / l1) * k;
+    const bx = cx + ((nx - cx) / l2) * k, by = cy + ((ny - cy) / l2) * k;
+    d += ` L${ax},${ay} Q${cx},${cy} ${bx},${by}`;
+  }
+  const last = pts[pts.length - 1];
+  return `${d} L${last[0]},${last[1]}`;
+}
 function ganttChart(p, pl) {
   const px = GANTT_PX[ganttZoom];
   const today = todayISO();
@@ -8947,13 +9004,15 @@ function ganttChart(p, pl) {
   if (!tasks.length) return '';
   const msList = sortMilestonesOf(p.id);
   const rows = [];
-  msList.forEach((m) => { rows.push({ kind: 'ms', m }); tasks.filter((t) => t.milestoneId === m.id).forEach((t) => rows.push({ kind: 'task', t })); });
+  msList.forEach((m) => { rows.push({ kind: 'ms', m, grp: m.id }); tasks.filter((t) => t.milestoneId === m.id).forEach((t) => rows.push({ kind: 'task', t, grp: m.id })); });
   const rest = tasks.filter((t) => !t.milestoneId || !msList.some((m) => m.id === t.milestoneId));
-  if (rest.length) { if (msList.length) rows.push({ kind: 'group', label: tr('Ohne Meilenstein') }); rest.forEach((t) => rows.push({ kind: 'task', t })); }
+  // „Ohne Meilenstein“ steht immer da, wenn es Meilensteine gibt – auch leer, als Ziel zum Hineinziehen
+  if (msList.length) rows.push({ kind: 'group', label: tr('Ohne Meilenstein'), grp: '' });
+  rest.forEach((t) => rows.push({ kind: 'task', t, grp: '' }));
 
   // Zeitraum
   const dates = [today];
-  tasks.forEach((t) => { const x = pl.plan.get(t.id); dates.push(x.es, x.ef); if (x.lf) dates.push(x.lf); });
+  tasks.forEach((t) => { const x = pl.plan.get(t.id); dates.push(x.es, x.ef, x.bf); if (x.lbf) dates.push(x.lbf); });
   msList.forEach((m) => { if (m.dueDate) dates.push(m.dueDate); if (m.doneAt) dates.push(m.doneAt); const f = pl.milestones.get(m.id); if (f) dates.push(f.forecast); });
   if (p.targetDate) dates.push(p.targetDate);
   let start = addDays(parseISO(dates.reduce(minIso)), -3);
@@ -8970,9 +9029,10 @@ function ganttChart(p, pl) {
   // Kopf: Monate und Tage/Wochen
   const months = [], cells = [], shades = [];
   for (let i = 0; i < total; i++) {
-    const d = addDays(start, i), iso = toISO(d);
+    const d = addDays(start, i), iso = toISO(d), we = d.getDay() === 0 || d.getDay() === 6;
     if (i === 0 || d.getDate() === 1) months.push({ i, label: d.toLocaleDateString(LOCALE, { month: ganttZoom === 'month' ? 'short' : 'long', year: 'numeric' }) });
-    if (!data.settings.planWeekends && !isWorkday(iso) && ganttZoom !== 'month') shades.push(i);
+    // Wochenenden immer schraffiert (auch wenn sie als Arbeitstage zählen), freie Werktage (Feiertage) flächig
+    if (ganttZoom !== 'month' && (we || !isWorkday(iso))) shades.push({ i, cls: we ? `we${isWorkday(iso) ? ' work' : ''}` : 'off' });
     if (ganttZoom === 'day') cells.push(`<span class="g-day ${iso === today ? 'today' : ''} ${isWorkday(iso) ? '' : 'we'}" style="left:${i * px}px;width:${px}px">${d.getDate()}</span>`);
     if (ganttZoom === 'week' && d.getDay() === 1) cells.push(`<span class="g-day" style="left:${i * px}px;width:${7 * px}px">${fmtShortDate(iso)}</span>`);
   }
@@ -8981,12 +9041,12 @@ function ganttChart(p, pl) {
   // Zeilen
   const rowIndex = new Map();
   const bodyRows = rows.map((r, idx) => {
-    if (r.kind === 'group') return `<div class="g-row g-group"><div class="g-label">${esc(r.label)}</div><div class="g-track" style="width:${W}px"></div></div>`;
+    if (r.kind === 'group') return `<div class="g-row g-group" data-grp=""><div class="g-label">${esc(r.label)}</div><div class="g-track" style="width:${W}px"></div></div>`;
     if (r.kind === 'ms') {
       const m = r.m, f = pl.milestones.get(m.id);
       const pos = m.done ? m.doneAt : m.dueDate || f?.forecast;
       const late = f?.late > 0;
-      return `<div class="g-row g-msrow"><div class="g-label" title="${esc(m.title)}">🏁 <b>${esc(m.title)}</b></div><div class="g-track" style="width:${W}px">
+      return `<div class="g-row g-msrow" data-grp="${m.id}"><div class="g-label" title="${esc(m.title)}">🏁 <b>${esc(m.title)}</b></div><div class="g-track" style="width:${W}px">
         ${f && m.dueDate && late ? `<span class="g-late" style="left:${x(m.dueDate) + px / 2}px;width:${x(f.forecast) - x(m.dueDate)}px" title="${esc(trp(f.late, '{n} Arbeitstag zu spät', '{n} Arbeitstage zu spät'))}"></span>
           <span class="g-diamond forecast" style="left:${x(f.forecast) + px / 2}px" title="${esc(tr('Prognose {date}', { date: fmtDate(f.forecast) }))}"></span>` : ''}
         ${pos ? `<span class="g-diamond ${m.done ? 'done' : late ? 'late' : ''}" style="left:${x(pos) + px / 2}px" ${m.done ? '' : `data-gms="${m.id}" tabindex="0"`}
@@ -8996,13 +9056,15 @@ function ganttChart(p, pl) {
     const t = r.t, pv = pl.plan.get(t.id);
     rowIndex.set(t.id, idx);
     const left = x(pv.es), width = Math.max(px, (daysBetween(pv.es, pv.ef) + 1) * px);
-    const slackW = !t.done && pv.slack > 0 ? (daysBetween(pv.ef, pv.lf)) * px : 0;
+    const bufW = !t.done && pv.buf ? daysBetween(pv.ef, pv.bf) * px : 0; // selbst gesetzter Mindestpuffer
+    const slackW = !t.done && pv.slack > 0 ? daysBetween(pv.bf, pv.lbf) * px : 0; // errechneter Puffer bis zur nächsten Bedingung
     const cls = t.done ? 'done' : pv.critical ? 'crit' : '';
-    const tip = `${t.title} · ${fmtDate(pv.es)}${pv.dur > 1 ? ` – ${fmtDate(pv.ef)}` : ''} · ${trp(pv.dur, '{n} Tag', '{n} Tage')}${t.done ? '' : ` · ${pv.critical ? tr('kritisch') : trp(pv.slack, '{n} Tag Puffer', '{n} Tage Puffer')}\n${critReason(pv)}`}`;
-    return `<div class="g-row"><div class="g-label ${cls}" title="${esc(t.title)}">${t.done ? '✓ ' : ''}${esc(t.title)}</div><div class="g-track" style="width:${W}px">
-      ${slackW > 0 ? `<span class="g-slack" style="left:${left + width}px;width:${slackW}px" title="${esc(trp(pv.slack, '{n} Tag Puffer', '{n} Tage Puffer'))}"></span>` : ''}
-      <span class="g-bar ${cls} ${width < 72 ? 'narrow' : ''}" style="left:${left}px;width:${width}px" ${t.done ? '' : `data-gtask="${t.id}" tabindex="0"`} title="${esc(tip)}">
-        <span class="g-text">${esc(t.title)}</span>${t.done ? '' : '<span class="g-handle" aria-hidden="true"></span>'}</span>
+    const tip = `${t.title} · ${fmtDate(pv.es)}${pv.dur > 1 ? ` – ${fmtDate(pv.ef)}` : ''} · ${trp(pv.dur, '{n} Tag', '{n} Tage')}${pv.buf && !t.done ? ` + ${trp(pv.buf, '{n} Tag Mindestpuffer', '{n} Tage Mindestpuffer')}` : ''}${t.done ? '' : ` · ${pv.critical ? tr('kritisch') : trp(pv.slack, '{n} Tag Puffer', '{n} Tage Puffer')}\n${critReason(pv)}`}`;
+    return `<div class="g-row" data-grp="${r.grp}" data-row-task="${t.id}"><div class="g-label ${cls}" title="${esc(t.title)}">${t.done ? '✓ ' : ''}${esc(t.title)}</div><div class="g-track" style="width:${W}px">
+      ${bufW > 0 ? `<span class="g-buf" style="left:${left + width}px;width:${bufW}px" title="${esc(trp(pv.buf, '{n} Tag Mindestpuffer', '{n} Tage Mindestpuffer'))}"></span>` : ''}
+      ${slackW > 0 ? `<span class="g-slack" style="left:${left + width + bufW}px;width:${slackW}px" title="${esc(trp(pv.slack, '{n} Tag Puffer', '{n} Tage Puffer'))}"></span>` : ''}
+      <span class="g-bar ${cls} ${width < 72 ? 'narrow' : ''}" style="left:${left}px;width:${width}px" data-gid="${t.id}" ${t.done ? '' : `data-gtask="${t.id}" tabindex="0"`} title="${esc(tip)}">
+        <span class="g-text">${esc(t.title)}</span>${t.done ? '' : `<span class="g-handle" aria-hidden="true"></span><span class="g-dot in" data-glink="start" title="${esc(tr('Ziehen zu einer anderen Aufgabe = Vorgänger festlegen'))}"></span><span class="g-dot out" data-glink="end" title="${esc(tr('Ziehen zu einer anderen Aufgabe = Nachfolger festlegen'))}"></span>`}</span>
     </div></div>`;
   });
 
@@ -9011,11 +9073,20 @@ function ganttChart(p, pl) {
   tasks.forEach((t) => (t.dependsOn || []).forEach((pid) => {
     if (!rowIndex.has(pid) || !rowIndex.has(t.id) || pl.cyclic.has(t.id)) return;
     const a = pl.plan.get(pid), b = pl.plan.get(t.id);
-    const x1 = x(a.ef) + px, y1 = rowIndex.get(pid) * GANTT_ROW + GANTT_ROW / 2;
+    const x1 = x(a.bf) + px, y1 = rowIndex.get(pid) * GANTT_ROW + GANTT_ROW / 2;
     const x2 = x(b.es), y2 = rowIndex.get(t.id) * GANTT_ROW + GANTT_ROW / 2;
-    const mid = Math.max(x1 + 6, Math.min(x2 - 6, x1 + 10));
     const crit = b.critical && (a.critical || a.done) ? 'crit' : '';
-    arrows.push(`<path class="g-arrow ${crit}" d="M${x1},${y1} H${mid} V${y2} H${x2 - 2}" marker-end="url(#g-head${crit ? '-crit' : ''})"/>`);
+    // Unabhängig vom Zoom: genug Platz → rechts raus, runter, rein. Sonst (Nachfolger beginnt direkt
+    // danach oder früher) um den Balken herum: raus, bis zur Zeilengrenze, zurück, runter, rein.
+    const out = 8, inn = 10, r = 4;
+    let pts;
+    if (x2 - x1 >= out + inn) pts = [[x1, y1], [x1 + out, y1], [x1 + out, y2], [x2 - 1, y2]];
+    else {
+      const yb = y2 - Math.sign(y2 - y1) * GANTT_ROW / 2;
+      pts = [[x1, y1], [x1 + out, y1], [x1 + out, yb], [x2 - inn, yb], [x2 - inn, y2], [x2 - 1, y2]];
+    }
+    const d = roundedPath(pts, r);
+    arrows.push(`<g class="g-link" data-gdep="${t.id}|${pid}"><path class="g-hit" d="${d}"/><path class="g-arrow ${crit}" d="${d}" marker-end="url(#g-head${crit ? '-crit' : ''})"/></g>`);
   }));
   const H = rows.length * GANTT_ROW;
   const zoomNames = { day: tr('Tage'), week: tr('Wochen'), month: tr('Monate') };
@@ -9023,13 +9094,14 @@ function ganttChart(p, pl) {
     <div class="gantt-tools">
       <div class="segmented" role="group" aria-label="${tr('Zoom')}">${Object.keys(GANTT_PX).map((z) => `<button type="button" class="seg-btn ${z === ganttZoom ? 'active' : ''}" data-action="setGanttZoom" data-id="${z}" aria-pressed="${z === ganttZoom}">${zoomNames[z]}</button>`).join('')}</div>
       <button type="button" class="btn small" data-action="ganttToday">${tr('Heute')}</button>
-      <span class="g-legend small muted"><span class="g-key crit"></span>${tr('kritisch')} <span class="g-key"></span>${tr('geplant')} <span class="g-key slack"></span>${tr('Puffer')} <span class="g-key done"></span>${tr('erledigt')} ◆ ${tr('Meilenstein')}</span>
+      <span class="g-legend small muted"><span class="g-key crit"></span>${tr('kritisch')} <span class="g-key"></span>${tr('geplant')} <span class="g-key buf"></span>${tr('Mindestpuffer')} <span class="g-key slack"></span>${tr('Puffer')} <span class="g-key done"></span>${tr('erledigt')} ◆ ${tr('Meilenstein')}</span>
     </div>
     <div class="gantt-scroll" data-gantt="${p.id}" data-chart="gantt" data-px="${px}">
       <div class="gantt" style="--gw:${W}px">
         <div class="g-row g-head"><div class="g-label"></div><div class="g-track" style="width:${W}px"><div class="g-months">${monthHtml}</div><div class="g-days">${cells.join('')}</div></div></div>
         <div class="g-body">
-          <div class="g-bg" style="height:${H}px;width:${W}px">${shades.map((i) => `<span style="left:${i * px}px;width:${px}px"></span>`).join('')}
+          <div class="g-bg g-grid-${ganttZoom}" style="height:${H}px;width:${W}px;--px:${px}px">${shades.map((sh) => `<span class="${sh.cls}" style="left:${sh.i * px}px;width:${px}px"></span>`).join('')}
+            ${ganttZoom === 'month' ? months.map((mo) => `<span class="g-mline" style="left:${mo.i * px}px"></span>`).join('') : ''}
             <span class="g-today" style="left:${x(today) + px / 2}px" title="${tr('Heute')}"></span>
             ${p.targetDate ? `<span class="g-target" style="left:${x(p.targetDate) + px}px" title="${esc(`${tr('Zieltermin')}: ${fmtDate(p.targetDate)}`)}"></span>` : ''}</div>
           <svg class="g-arrows" width="${W}" height="${H}" aria-hidden="true">
@@ -9041,8 +9113,8 @@ function ganttChart(p, pl) {
       </div>
     </div>
     <p class="small muted g-hint">${window.matchMedia('(hover: none)').matches
-      ? tr('Gedrückt halten und ziehen = Start verschieben · am rechten Rand = Dauer ändern · ◆ = Zieldatum · antippen = bearbeiten. Nachfolger rücken automatisch mit.')
-      : tr('Balken ziehen = Start verschieben · rechten Rand ziehen = Dauer ändern · ◆ ziehen = Zieldatum · antippen = bearbeiten. Nachfolger rücken automatisch mit.')}</p>
+      ? tr('Gedrückt halten und ziehen = Start verschieben (hoch/runter = anderer Meilenstein) · am rechten Rand = Dauer ändern · Punkt am Balkenende auf eine andere Aufgabe ziehen = verknüpfen · ◆ = Zieldatum · antippen = bearbeiten.')
+      : tr('Balken ziehen = Start verschieben (hoch/runter = anderer Meilenstein) · rechten Rand ziehen = Dauer ändern · Punkt am Balkenende auf eine andere Aufgabe ziehen = verknüpfen · Pfeil anklicken = Verknüpfung lösen · ◆ ziehen = Zieldatum · antippen = bearbeiten.')}</p>
   </div>`;
 }
 
@@ -9062,6 +9134,67 @@ function restoreGanttScroll(forceToday = false) {
    normales Scrollen auf dem Smartphone nichts mehr. Bewegt sich der Finger vorher, ist es Scrollen. */
 const GANTT_HOLD = 380;
 let gDrag = null;
+/* Verknüpfen: Punkt am Balkenende/-anfang auf eine andere Aufgabe ziehen.
+   Vom Ende (●→) aus: die Ziel-Aufgabe wird Nachfolger. Vom Anfang (→●) aus: die Ziel-Aufgabe wird Vorgänger. */
+let gLink = null;
+document.addEventListener('pointerdown', (e) => {
+  const dot = e.target.closest?.('[data-glink]');
+  if (!dot || e.button > 0) return;
+  const bar = dot.closest('[data-gtask]'), svg = bar.closest('.g-body').querySelector('.g-arrows');
+  const r = bar.getBoundingClientRect(), sr = svg.getBoundingClientRect();
+  const side = dot.dataset.glink;
+  const x0 = (side === 'end' ? r.right : r.left) - sr.left, y0 = r.top + r.height / 2 - sr.top;
+  svg.insertAdjacentHTML('beforeend', `<path class="g-arrow g-linking" d="M${x0},${y0}"/>`);
+  gLink = { id: bar.dataset.gtask, side, x0, y0, svg, line: svg.lastElementChild, target: null };
+  bar.closest('.gantt').classList.add('linking');
+  dot.setPointerCapture?.(e.pointerId);
+  e.preventDefault(); e.stopPropagation();
+}, true);
+function gLinkTarget(e) {
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const bar = el?.closest?.('[data-gtask]') || el?.closest?.('.g-row[data-row-task]')?.querySelector('[data-gtask]');
+  return bar && bar.dataset.gtask !== gLink.id ? bar : null;
+}
+document.addEventListener('pointermove', (e) => {
+  if (!gLink) return;
+  const sr = gLink.svg.getBoundingClientRect();
+  const x1 = e.clientX - sr.left, y1 = e.clientY - sr.top;
+  gLink.line.setAttribute('d', `M${gLink.x0},${gLink.y0} L${x1},${y1}`);
+  const t = gLinkTarget(e);
+  if (t !== gLink.target) { gLink.target?.classList.remove('link-target'); t?.classList.add('link-target'); gLink.target = t; }
+}, true);
+document.addEventListener('pointerup', (e) => {
+  if (!gLink) return;
+  const { id, side, line, target } = gLink;
+  line.remove(); target?.classList.remove('link-target');
+  document.querySelectorAll('.gantt.linking').forEach((g) => g.classList.remove('linking'));
+  gLink = null;
+  e.stopPropagation();
+  if (!target) return;
+  const other = target.dataset.gtask;
+  const [predId, succId] = side === 'end' ? [id, other] : [other, id];
+  linkTasks(predId, succId);
+}, true);
+function linkTasks(predId, succId) {
+  const pred = data.tasks.find((x) => x.id === predId), succ = data.tasks.find((x) => x.id === succId);
+  if (!pred || !succ) return;
+  const deps = succ.dependsOn || [];
+  if (deps.includes(predId)) return toast(tr('„{a}“ ist schon Vorgänger von „{b}“.', { a: pred.title, b: succ.title }));
+  if (wouldCycle(succId, [...deps, predId])) return toast(tr('Das geht nicht – die Aufgaben würden gegenseitig aufeinander warten.'));
+  succ.dependsOn = [...deps, predId];
+  commit();
+  toast(tr('🔗 „{b}“ startet nach „{a}“', { a: pred.title, b: succ.title }));
+}
+// Pfeil anklicken = Verknüpfung lösen
+document.addEventListener('click', (e) => {
+  const g = e.target.closest?.('.g-link[data-gdep]');
+  if (!g) return;
+  const [succId, predId] = g.dataset.gdep.split('|');
+  const pred = data.tasks.find((x) => x.id === predId), succ = data.tasks.find((x) => x.id === succId);
+  if (!pred || !succ || !confirm(tr('Verknüpfung lösen? „{b}“ wartet dann nicht mehr auf „{a}“.', { a: pred.title, b: succ.title }))) return;
+  succ.dependsOn = (succ.dependsOn || []).filter((x) => x !== predId);
+  commit();
+});
 document.addEventListener('pointerdown', (e) => {
   const bar = e.target.closest('[data-gtask], [data-gms]');
   if (!bar || e.button > 0) return;
@@ -9094,23 +9227,41 @@ document.addEventListener('pointermove', (e) => {
     if (Math.hypot(e.clientX - gDrag.x0, e.clientY - gDrag.y0) > 8) { clearTimeout(gDrag.timer); gDrag = null; }
     return;
   }
-  const dx = e.clientX - gDrag.x0;
-  if (!gDrag.moved && Math.abs(dx) < 4) return;
+  const dx = e.clientX - gDrag.x0, dy = e.clientY - gDrag.y0;
+  if (!gDrag.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
   gDrag.moved = true;
-  const days = Math.round(dx / gDrag.px);
+  // Hoch/runter (nur Aufgaben): in einen anderen Meilenstein verschieben
+  if (gDrag.mode === 'move' && (gDrag.vertical || Math.abs(dy) > GANTT_ROW * 0.6)) {
+    gDrag.vertical = true;
+    gDrag.el.style.transform = `translateY(${dy}px)`;
+    const row = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.g-row[data-grp]');
+    const gantt = gDrag.el.closest('.gantt');
+    gantt.querySelectorAll('.g-drop').forEach((r) => r.classList.remove('g-drop'));
+    gDrag.grp = row ? row.dataset.grp : undefined;
+    if (row) gantt.querySelectorAll(`.g-row[data-grp="${CSS.escape(row.dataset.grp)}"]`).forEach((r) => r.classList.add('g-drop'));
+  }
+  const days = gDrag.vertical ? 0 : Math.round(dx / gDrag.px);
   gDrag.days = days;
   gDrag.el.classList.add('dragging');
   if (gDrag.mode === 'resize') gDrag.el.style.width = `${Math.max(gDrag.px, gDrag.width + days * gDrag.px)}px`;
   else gDrag.el.style.left = `${gDrag.left + days * gDrag.px}px`;
+  if (gDrag.vertical) { const n = gDrag.grp === undefined ? null : gDrag.grp ? data.milestones.find((m) => m.id === gDrag.grp)?.title : tr('Ohne Meilenstein'); gDrag.el.dataset.delta = n ? `🏁 ${n}` : ''; return; }
   gDrag.el.dataset.delta = days ? `${days > 0 ? '+' : ''}${days} ${tr('T')}` : '';
 });
 function endGanttDrag() {
   if (!gDrag) return;
-  const { mode, id, moved, days, timer, el } = gDrag;
+  const { mode, id, moved, days, timer, el, vertical, grp } = gDrag;
   clearTimeout(timer);
   el.classList.remove('armed');
   gDrag = null;
   if (!moved) return mode === 'ms' ? actions.editMilestone({ id }) : actions.editTask({ id });
+  if (vertical) {
+    const t = data.tasks.find((x) => x.id === id);
+    if (!t || grp === undefined || (t.milestoneId || '') === grp) return render();
+    t.milestoneId = grp || null;
+    commit();
+    return toast(grp ? tr('🏁 „{title}“ gehört jetzt zu „{ms}“', { title: t.title, ms: data.milestones.find((m) => m.id === grp)?.title || '' }) : tr('„{title}“ gehört zu keinem Meilenstein mehr', { title: t.title }));
+  }
   if (!days) return render();
   applyGanttChange(mode, id, days);
 }

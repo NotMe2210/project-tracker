@@ -409,6 +409,13 @@ body { overflow-x: clip; }
 .form input[type=date]::-webkit-date-and-time-value { text-align: left; }
 dialog { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
 .form { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+/* Nur das Formular scrollt, nicht zusätzlich das Fenster drumherum (sonst zwei Scrollbalken, z. B. im Glas-Stil durch den 1-px-Rand) */
+dialog[open] { display: flex; flex-direction: column; }
+dialog > .form { flex: 0 1 auto; min-height: 0; }
+/* Große Fenster: Formulare mitwachsen lassen statt schmal in der Mitte */
+@media (min-width: 1100px) and (hover: hover) {
+  dialog:not(.wide) { width: min(clamp(520px, 44vw, 720px), calc(100vw - 48px)); }
+}
 
 /* Touch-Geräte: Aktionen immer sichtbar und groß genug zum Tippen */
 @media (hover: none) {
@@ -1327,6 +1334,46 @@ div.doc-chips { margin-top: 6px; }
 .g-key.slack { background: color-mix(in srgb, var(--primary) 15%, transparent); border: 1px dashed color-mix(in srgb, var(--primary) 45%, transparent); }
 .g-key.done { background: var(--border); }
 .g-hint { margin: 6px 0 0; }
+.badge.buf { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+/* Raster: lichte Trennstriche je Tag (Tage), je Woche (Wochen), je Monat (Monate) */
+.g-bg { --g-line: color-mix(in srgb, var(--border) 55%, transparent); }
+.g-bg.g-grid-day { background-image: linear-gradient(to right, var(--g-line) 1px, transparent 1px); background-size: var(--px) 100%; }
+.g-bg.g-grid-week { background-image: linear-gradient(to right, var(--g-line) 1px, transparent 1px); background-size: calc(var(--px) * 7) 100%; }
+.g-bg > .g-mline { width: 0; background: none; border-left: 1px solid var(--g-line); }
+/* Wochenenden schraffiert; zählen sie nicht als Arbeitstage, etwas kräftiger. Feiertage flächig. */
+.g-bg > span.we { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--muted) 16%, transparent) 0 1px, transparent 1px 6px), color-mix(in srgb, var(--surface-2) 60%, transparent); }
+.g-bg > span.we.work { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--muted) 11%, transparent) 0 1px, transparent 1px 6px); }
+.g-bg > span.off { background: color-mix(in srgb, var(--surface-2) 75%, transparent); }
+/* Mindestpuffer (selbst gesetzt): schraffierter Block direkt hinter dem Balken */
+.g-buf {
+  position: absolute; top: 9px; height: 16px; z-index: 3; border-radius: 0 4px 4px 0;
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--warn, #f59e0b) 55%, transparent) 0 3px, color-mix(in srgb, var(--warn, #f59e0b) 22%, transparent) 3px 6px);
+  border: 1px solid color-mix(in srgb, var(--warn, #f59e0b) 70%, transparent); border-left: none;
+}
+.g-key.buf { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--warn, #f59e0b) 55%, transparent) 0 3px, color-mix(in srgb, var(--warn, #f59e0b) 22%, transparent) 3px 6px); border: 1px solid color-mix(in srgb, var(--warn, #f59e0b) 70%, transparent); }
+/* Pfeile: anklickbar (Verknüpfung lösen) über eine breite unsichtbare Linie */
+.g-arrow { stroke-linejoin: round; stroke-linecap: round; }
+.g-hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; cursor: pointer; }
+.g-link:hover .g-arrow { stroke: var(--text); opacity: 1; stroke-width: 2; }
+.g-arrow.g-linking { stroke: var(--primary); stroke-width: 2; stroke-dasharray: 5 4; opacity: 1; }
+/* Verbindungspunkte an den Balkenenden */
+.g-dot {
+  position: absolute; top: 50%; z-index: 7; width: 11px; height: 11px; margin-top: -5.5px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--primary); cursor: crosshair; opacity: 0; transition: opacity .12s, transform .12s; touch-action: none;
+}
+.g-dot.in { left: -15px; }
+.g-dot.out { right: -15px; }
+.g-bar.crit .g-dot { border-color: var(--bad); }
+.g-row:hover .g-dot, .g-bar:focus-visible .g-dot, .gantt.linking .g-dot { opacity: 1; }
+.g-dot:hover { transform: scale(1.35); }
+.gantt.linking .g-bar { cursor: crosshair; }
+.g-bar.link-target { outline: 2px dashed var(--text); outline-offset: 3px; }
+.g-bar.dragging, .gantt.linking .g-bar.link-target { z-index: 8; }
+.g-bar.dragging { pointer-events: none; }
+/* Ziel beim Hoch-/Runterziehen in einen anderen Meilenstein */
+.g-row.g-drop .g-track { background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.g-row.g-drop .g-label { box-shadow: inset 3px 0 0 var(--primary); }
+@media (hover: none) { .g-dot { opacity: .85; width: 14px; height: 14px; margin-top: -7px; } .g-dot.in { left: -19px; } .g-dot.out { right: -19px; } }
 @media (max-width: 640px) {
   .gantt-scroll { --gl: 118px; }
   .g-label { font-size: .76rem; padding: 0 6px; }
@@ -1434,6 +1481,19 @@ div.doc-chips { margin-top: 6px; }
 .quick-help td { padding: 3px 8px 3px 0; vertical-align: top; }
 .quick-help code { font-size: .8rem; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; white-space: nowrap; }
 @media (max-width: 640px) { .quick-help code { white-space: normal; } .quick-help td:first-child { width: 48%; } }
+.quick { max-height: min(86vh, 760px); }
+.quick-help[open] { overflow-y: auto; min-height: 0; flex: 0 1 auto; }
+.quick-sub { margin: 10px 0 2px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: .7rem; }
+.quick-examples ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.quick-examples li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; align-items: start; font-size: .82rem; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.quick-examples li:last-child { border-bottom: 0; }
+.quick-examples li > span { padding-top: 1px; line-height: 1.45; }
+.quick-ex code { line-height: 1.45; }
+.quick-ex { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; min-width: 0; }
+.quick-ex code { display: inline-block; white-space: normal; overflow-wrap: anywhere; transition: background .15s, color .15s; }
+.quick-ex:hover code, .quick-ex:focus-visible code { background: var(--primary-soft, var(--surface-2)); color: var(--primary); }
+.quick-examples > .small:last-child { margin-top: 6px; }
+@media (max-width: 640px) { .quick-examples li { grid-template-columns: 1fr; gap: 2px; } }
 @media (max-width: 640px) { .quick > * { flex-shrink: 0; } }
 .plan-table .crit-why { font-weight: 400; color: var(--bad); margin-top: 2px; max-width: 420px; }
 
