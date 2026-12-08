@@ -32,7 +32,7 @@ Beim ersten Start kannst du **Beispieldaten** laden und alles ausprobieren. Unte
   - 🍅 **Pomodoro-Timer**: 25 Min Fokus, 5 Min Pause, lange Pause nach jedem 4. Pomodoro (alles einstellbar). Mit Pausieren, Überspringen, Ton und Mitteilung. Beim Beenden wird die reine Fokuszeit als Zeiteintrag gespeichert.
   - jeder Eintrag mit **Titel** und **Beschreibung**. Ohne Titel werden Wochentag und Datum verwendet, z. B. „Montag, 16.11.2026“.
 - ⚡ **Schnelleingabe** (Taste **N**, ⚡ in Seitenleiste bzw. Kopfzeile oder über die Befehlspalette): eine Zeile mit Live-Vorschau, bleibt für weitere Einträge offen.
-  - `Fotos bearbeiten #shop @fr !hoch ~2h` → Aufgabe im Projekt „Online-Shop …“, fällig Freitag, hohe Priorität, 2 Std geschätzt
+  - `Fotos bearbeiten #shop @fr !hoch ca. 2h` → Aufgabe im Projekt „Online-Shop …“, fällig Freitag, hohe Priorität, 2 Std geschätzt (statt `ca.` geht auch `~` oder `≈`)
   - `1:30 Produktfotos #shop` → Zeiteintrag · `12,90€ Holzleim #shop` → Investition · `+120€ Markt #shop` → Einnahme · `> Idee …` → Logbuch
   - `#name` genügt mit dem Anfang des Projektnamens. Datum: `@heute`, `@morgen`, `@fr`, `@24.12.`, `@+3`, `@+2w`. Ohne `#` landet der Eintrag im aktuellen bzw. zuletzt benutzten Projekt.
 - 💶 **Investitionen** mit frei wählbarer Kategorie (Vorschläge oder eigene), Budgetvergleich und Aufteilung nach Kategorien. In der Liste nach **Monaten gruppiert**: der aktuelle Monat ist aufgeklappt, ältere Monate zeigen eingeklappt ihre Summe.

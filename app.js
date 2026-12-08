@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.8-3';
+const APP_VERSION = '2026.12.8-4';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -5629,7 +5629,12 @@ function parseQuick(text, defaultPid) {
   s = s.replace(/\s#(\S+)/g, (m, tok) => { const p = findQuickProject(tok); if (p) { out.projectId = p.id; return ' '; } out.problems.push(tr('Kein Projekt passt zu „#{t}“.', { t: tok })); return ' '; });
   s = s.replace(/\s!(hoch|high|mittel|medium|niedrig|low|[hmnl])?(?=\s)/i, (m, tok) => { out.priority = tok ? QUICK_PRIO[tok.toLowerCase()] : 'hoch'; return ' '; });
   s = s.replace(/\s@(\S+)/, (m, tok) => { const d = parseQuickDate(tok); if (d) { out.date = d; return ' '; } out.problems.push(tr('Datum „@{t}“ nicht erkannt.', { t: tok })); return ' '; });
-  s = s.replace(/\s~(\S+)(?=\s)/, (m, tok) => { const v = parseDuration(tok); if (v) { out.estimate = v; return ' '; } return m; });
+  // Geschätzter Aufwand: ~2h, ≈2h (Mac: Wahl+X), ca. 2h / ca 2h, approx 2h. ~ und ≈ dürfen auch allein vor der Zahl stehen.
+  // Bei „ca.“ nur mit Einheit oder h:mm – sonst wäre „Akku ca. 2 Stück“ ein Aufwand von 2 Std.
+  s = s.replace(/\s(?:([~≈])\s?|(?:ca|approx)\.?\s?)(\d[\d.,:]*(?:\s?(?:h|std|min|m))?)(?=\s)/i, (m, sym, tok) => {
+    if (!sym && !/^(\d{1,2}:\d{2}|\d+(?:[.,]\d+)?\s?(?:h|std|min|m))$/i.test(tok)) return m;
+    const v = parseDuration(tok); if (v) { out.estimate = v; return ' '; } return m;
+  });
   if (out.kind !== 'note') {
     s = s.replace(/\s(\+)?(?:€\s?(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s?(?:€|eur|euro)(?=\s))/i, (m, plus, a1, a2) => {
       out.amount = Number(String(a1 || a2).replace(',', '.')); out.kind = plus ? 'income' : 'investment'; return ' ';
@@ -5699,7 +5704,7 @@ function quickExamplesHTML(defPid) {
       ${ex('45min', tr('45 Minuten Arbeitszeit für heute erfassen'))}
       ${ex(tr('> Idee: Logo in Blau'), tr('Notiz im Logbuch'))}</ul>
     <div class="quick-sub small muted">${tr('Ausführlich')}</div>
-    <ul>${ex(`${tr('Fotos bearbeiten')} ${tag} @fr !hoch ~2h`, tr('Aufgabe in {p}, fällig Freitag, hohe Priorität, geschätzt 2 Std', { p: esc(p?.name || tag) }))}
+    <ul>${ex(`${tr('Fotos bearbeiten')} ${tag} @fr !hoch ${LANG === 'de' ? 'ca. 2h' : '~2h'}`, tr('Aufgabe in {p}, fällig Freitag, hohe Priorität, geschätzt 2 Std', { p: esc(p?.name || tag) }))}
       ${ex(`${tr('Lackieren vorbereitet')} 1:30 ${tag} @gestern`, tr('1 Std 30 Min für gestern buchen, mit Titel'))}
       ${ex(`${tr('Schleifpapier')} 12,90€ ${tag}`, tr('Investition über 12,90 € mit Beschreibung'))}
       ${ex(`${tr('Teile verkauft')} +120€ ${tag} @heute`, tr('Einnahme über 120 €'))}</ul>
@@ -5725,7 +5730,7 @@ function openQuickAdd(prefill = '') {
         <tr><td><code>#shop</code></td><td>${tr('Projekt (Anfang des Namens genügt)')}</td></tr>
         <tr><td><code>@heute @morgen @fr @24.12. @+3</code></td><td>${tr('Fälligkeit bzw. Datum')}</td></tr>
         <tr><td><code>!hoch !mittel !niedrig</code></td><td>${tr('Priorität (nur ! = hoch)')}</td></tr>
-        <tr><td><code>~2h</code></td><td>${tr('geschätzter Aufwand einer Aufgabe')}</td></tr>
+        <tr><td><code>${LANG === 'de' ? 'ca. 2h · ~2h · ≈2h' : '~2h · approx 2h · ≈2h'}</code></td><td>${tr('geschätzter Aufwand einer Aufgabe')}</td></tr>
         <tr><td><code>1:30 · 45min · 2h</code></td><td>${tr('Zeit erfassen')}</td></tr>
         <tr><td><code>12,90€</code></td><td>${tr('Investition')}</td></tr>
         <tr><td><code>+120€</code></td><td>${tr('Einnahme')}</td></tr>
