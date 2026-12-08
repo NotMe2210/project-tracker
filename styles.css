@@ -1484,13 +1484,16 @@ div.doc-chips { margin-top: 6px; }
 .quick { max-height: min(86vh, 760px); }
 .quick-help[open] { overflow-y: auto; min-height: 0; flex: 0 1 auto; }
 .quick-sub { margin: 10px 0 2px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: .7rem; }
-.quick-examples ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.quick-examples li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; align-items: start; font-size: .82rem; }
+.quick-examples ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.quick-examples li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; align-items: start; font-size: .82rem; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.quick-examples li:last-child { border-bottom: 0; }
+.quick-examples li > span { padding-top: 1px; line-height: 1.45; }
+.quick-ex code { line-height: 1.45; }
 .quick-ex { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; min-width: 0; }
 .quick-ex code { display: inline-block; white-space: normal; overflow-wrap: anywhere; transition: background .15s, color .15s; }
 .quick-ex:hover code, .quick-ex:focus-visible code { background: var(--primary-soft, var(--surface-2)); color: var(--primary); }
 .quick-examples > .small:last-child { margin-top: 6px; }
-@media (max-width: 640px) { .quick-examples li { grid-template-columns: 1fr; gap: 0; margin-bottom: 4px; } }
+@media (max-width: 640px) { .quick-examples li { grid-template-columns: 1fr; gap: 2px; } }
 @media (max-width: 640px) { .quick > * { flex-shrink: 0; } }
 .plan-table .crit-why { font-weight: 400; color: var(--bad); margin-top: 2px; max-width: 420px; }
 
