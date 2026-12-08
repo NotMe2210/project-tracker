@@ -1690,4 +1690,5 @@ I18N.en = {
   "begonnen": "started",
   "„{title}“ hat schon am {date} begonnen – der Start lässt sich nicht mehr verschieben. Ziehe am rechten Rand, um die Dauer zu ändern.": "“{title}” already started on {date} – its start can no longer be moved. Drag the right edge to change the duration.",
   "🗑 Klicken = Verknüpfung löschen": "🗑 Click = delete link",
+  "Verknüpfung löschen": "Delete link",
 };
