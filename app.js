@@ -5,7 +5,7 @@
    ========================================================================= */
 
 // Bei jeder Veröffentlichung erhöhen (bump-version.sh) – steuert Cache-Umgehung und Update-Hinweis
-const APP_VERSION = '2026.12.8-4';
+const APP_VERSION = '2026.12.8-5';
 const STORAGE_KEY = 'projekttracker.v1';
 const META_KEY = 'projekttracker.meta';
 const SYNC_KEY = 'projekttracker.server';       // Server-Modus: Stand des Abgleichs
@@ -4164,7 +4164,7 @@ const actions = {
     const tk = task ? data.tasks.find((x) => x.id === task) : null;
     unlockAudio(); // Start ist eine Nutzeraktion – danach darf der Erinnerungston spielen
     data.timer = { projectId: id, start: Date.now(), taskId: tk?.id || null };
-    if (tk && !tk.done) tk.status = 'doing';
+    if (tk && !tk.done) markTaskDoing(tk);
     noteTimerStart();
     commit();
     toast(tr('▶ Timer für „{name}“ gestartet. Los geht’s!', { name: tk ? tk.title : getProject(id).name }));
@@ -4206,7 +4206,7 @@ const actions = {
     data.timer = { projectId: id, start: now, mode: 'pomodoro', phase: 'work', phaseStart: now,
       phaseEnd: now + pomoCfg().work * 60000, count: 0, focusMs: 0, pausedAt: null, taskId: task || null };
     const tk = task && data.tasks.find((x) => x.id === task);
-    if (tk && !tk.done) tk.status = 'doing';
+    if (tk && !tk.done) markTaskDoing(tk);
     noteTimerStart();
     commit();
     toast(tr('🍅 Pomodoro für „{name}“ – {m} Minuten volle Konzentration!', { name: getProject(id).name, m: pomoCfg().work }));
@@ -7580,6 +7580,17 @@ function wouldCycle(taskId, deps) {
   return false;
 }
 
+/** Tatsächlicher Beginn einer Aufgabe: frühester Zeiteintrag, abgehakter Unterpunkt oder „In Arbeit“ gesetzt */
+function taskStartedOn(t) {
+  let d = t.startedOn || null;
+  const take = (x) => { if (x && (!d || x < d)) d = x; };
+  data.timeEntries.forEach((e) => { if (e.taskId === t.id) take(e.date); });
+  (t.subtasks || []).forEach((st) => { if (st.done) take(st.doneAt); });
+  return d ? String(d).slice(0, 10) : null;
+}
+/** Status „In Arbeit“ setzen und den ersten Arbeitstag merken */
+function markTaskDoing(t) { t.status = 'doing'; if (!t.startedOn) t.startedOn = todayISO(); }
+
 function planProject(pid) {
   if (planCache.has(pid)) return planCache.get(pid);
   const p = getProject(pid);
@@ -7606,17 +7617,25 @@ function planProject(pid) {
   const plan = new Map();
   for (const t of order) {
     const dur = taskDuration(t);
+    const startedOn = taskStartedOn(t);
     if (t.done) {
       const ef = prevWorkday(t.doneAt || todayISO());
-      plan.set(t.id, { es: shiftWorkdays(ef, -(dur - 1)), ef, bf: ef, buf: 0, dur, done: true, slack: null });
+      const st = startedOn && nextWorkday(startedOn) <= ef ? nextWorkday(startedOn) : null;
+      plan.set(t.id, { es: st || shiftWorkdays(ef, -(dur - 1)), ef, bf: ef, buf: 0, dur, done: true, slack: null, started: st });
       continue;
     }
-    let es = today;
-    if (t.startAfter) es = maxIso(es, nextWorkday(t.startAfter));
-    okPreds(t).forEach((id) => { const pp = plan.get(id); if (pp) es = maxIso(es, nextWorkday(pp.bf, false)); });
-    const ef = shiftWorkdays(es, dur - 1), buf = Math.max(0, Math.round(+t.bufferMin || 0));
+    const buf = Math.max(0, Math.round(+t.bufferMin || 0));
+    // Schon begonnen (vor heute)? Dann zählt der echte Beginn – Vorgänger & „Start ab“ sind überholt.
+    // Ende = Beginn + Dauer, aber nie vor heute (was offen ist, kann frühestens heute fertig werden).
+    const started = startedOn && nextWorkday(startedOn) < today ? nextWorkday(startedOn) : null;
+    let es = started || today;
+    if (!started) {
+      if (t.startAfter) es = maxIso(es, nextWorkday(t.startAfter));
+      okPreds(t).forEach((id) => { const pp = plan.get(id); if (pp) es = maxIso(es, nextWorkday(pp.bf, false)); });
+    }
+    const ef = maxIso(shiftWorkdays(es, dur - 1), started ? today : es);
     // bf = Ende des Mindestpuffers: Nachfolger und Meilenstein-Prognose rechnen ab hier
-    plan.set(t.id, { es, ef, bf: buf ? shiftWorkdays(ef, buf) : ef, buf, dur, done: false });
+    plan.set(t.id, { es, ef, bf: buf ? shiftWorkdays(ef, buf) : ef, buf, dur, done: false, started });
   }
   const open = order.filter((t) => !t.done);
   const end = open.reduce((m, t) => maxIso(m, plan.get(t.id).bf), today);
@@ -7628,7 +7647,7 @@ function planProject(pid) {
     // spätestes Ende = engste Bedingung; welche das ist, wird für die Erklärung gemerkt
     let lf = null, why = null;
     const take = (d, w) => { if (!lf || d < lf) { lf = d; why = w; } };
-    succ.get(t.id).forEach((sid) => { const sp = plan.get(sid); if (sp && !sp.done) take(prevWorkday(sp.ls, false), { kind: 'succ', id: sid }); });
+    succ.get(t.id).forEach((sid) => { const sp = plan.get(sid); if (sp && !sp.done && !sp.started) take(prevWorkday(sp.ls, false), { kind: 'succ', id: sid }); });
     const ms = t.milestoneId ? data.milestones.find((m) => m.id === t.milestoneId) : null;
     if (ms && !ms.done && ms.dueDate) take(prevWorkday(ms.dueDate), { kind: 'ms', id: ms.id, date: ms.dueDate });
     if (p?.targetDate) take(prevWorkday(p.targetDate), { kind: 'target', date: p.targetDate });
@@ -7638,7 +7657,7 @@ function planProject(pid) {
     pl.lf = lf;
     pl.why = why;
     pl.ls = shiftWorkdays(lf, -(pl.dur - 1));
-    pl.slack = workdaysBetween(pl.es, pl.ls);
+    pl.slack = workdaysBetween(pl.ef, pl.lf); // = ls − es; bei begonnenen Aufgaben zählt das (ggf. verlängerte) Ende
   }
   const minSlack = open.length ? Math.min(...open.map((t) => plan.get(t.id).slack)) : 0;
   // kritisch = kein Puffer (0) oder schon zu spät (< 0). Früher galt auch „kleinster Puffer im Projekt“
@@ -7750,7 +7769,7 @@ function projectSchedule(p) {
         <td class="pt-title">${t.done ? '✓ ' : x.critical ? '🔴 ' : ''}${esc(t.title)}${t.milestoneId ? `<div class="small muted">🏁 ${esc(data.milestones.find((m) => m.id === t.milestoneId)?.title || '')}</div>` : ''}
           ${!t.done && x.critical ? `<div class="small crit-why">${esc(critReason(x))}</div>` : ''}</td>
         <td class="num" data-label="${tr('Dauer')}">${trp(x.dur, '{n} Tag', '{n} Tage')}</td>
-        <td data-label="${tr('Start')}">${fmtDate(x.es)}</td><td data-label="${tr('Ende')}">${t.done ? tr('erledigt {when}', { when: fmtDate(t.doneAt) }) : fmtDate(x.ef)}</td>
+        <td data-label="${tr('Start')}">${fmtDate(x.es)}${x.started ? `<div class="small muted">${tr('begonnen')}</div>` : ''}</td><td data-label="${tr('Ende')}">${t.done ? tr('erledigt {when}', { when: fmtDate(t.doneAt) }) : fmtDate(x.ef)}</td>
         <td class="num" data-label="${tr('Puffer')}" title="${t.done ? '' : esc(critReason(x))}">${t.done ? '–' : x.critical ? `<b>${x.slack}</b>` : x.slack}${!t.done && x.buf ? ` <span class="badge buf" title="${esc(trp(x.buf, '{n} Tag Mindestpuffer', '{n} Tage Mindestpuffer'))}">+${x.buf}</span>` : ''}</td>
         <td class="small pt-deps ${(t.dependsOn || []).length ? '' : 'pt-empty'}" data-label="${tr('Vorgänger')}">${(t.dependsOn || []).map(title).join(', ') || '–'}</td>
         <td class="pt-edit"><button class="btn ghost icon" data-action="editTask" data-id="${t.id}" title="${tr('Bearbeiten')}">✎</button></td></tr>`; }).join('')}</tbody>
@@ -8642,7 +8661,7 @@ function setTaskStatus(id, status) {
     if ((t.subtasks || []).length && t.subtasks.every((s) => s.done)) return toast(tr('Um die Aufgabe wieder zu öffnen, entferne den Haken bei einem Unterpunkt.'));
     t.done = false; t.doneAt = null;
   }
-  t.status = status === 'doing' ? 'doing' : 'open';
+  if (status === 'doing') markTaskDoing(t); else t.status = 'open';
   commit();
   if (status === 'doing') toast(tr('▶ „{title}“ ist jetzt in Arbeit', { title: t.title }));
 }
@@ -8999,6 +9018,7 @@ function roundedPath(pts, r) {
 function ganttChart(p, pl) {
   const px = GANTT_PX[ganttZoom];
   const today = todayISO();
+  gLinkTip?.remove(); gLinkTip = null; // Hinweis vom Pfeil-Hover nach dem Neuzeichnen entfernen
   const tasks = data.tasks.filter((t) => t.projectId === p.id && pl.plan.has(t.id))
     .sort((a, b) => pl.plan.get(a.id).es.localeCompare(pl.plan.get(b.id).es) || Number(a.done) - Number(b.done));
   if (!tasks.length) return '';
@@ -9058,13 +9078,24 @@ function ganttChart(p, pl) {
     const left = x(pv.es), width = Math.max(px, (daysBetween(pv.es, pv.ef) + 1) * px);
     const bufW = !t.done && pv.buf ? daysBetween(pv.ef, pv.bf) * px : 0; // selbst gesetzter Mindestpuffer
     const slackW = !t.done && pv.slack > 0 ? daysBetween(pv.bf, pv.lbf) * px : 0; // errechneter Puffer bis zur nächsten Bedingung
-    const cls = t.done ? 'done' : pv.critical ? 'crit' : '';
-    const tip = `${t.title} · ${fmtDate(pv.es)}${pv.dur > 1 ? ` – ${fmtDate(pv.ef)}` : ''} · ${trp(pv.dur, '{n} Tag', '{n} Tage')}${pv.buf && !t.done ? ` + ${trp(pv.buf, '{n} Tag Mindestpuffer', '{n} Tage Mindestpuffer')}` : ''}${t.done ? '' : ` · ${pv.critical ? tr('kritisch') : trp(pv.slack, '{n} Tag Puffer', '{n} Tage Puffer')}\n${critReason(pv)}`}`;
+    const cls = `${t.done ? 'done' : pv.critical ? 'crit' : ''}${pv.started ? ' started' : ''}`;
+    // Freie Tage (Wochenende/Feiertag) im Balken: unterbrochen (nur Tage-/Wochenansicht)
+    const gaps = [];
+    if (ganttZoom !== 'month') {
+      for (let d = pv.es, i = 0; d <= pv.ef; d = toISO(addDays(parseISO(d), 1)), i++) {
+        if (isWorkday(d)) continue;
+        const last = gaps[gaps.length - 1];
+        if (last && last.to === i) last.to = i + 1; else gaps.push({ from: i, to: i + 1 });
+      }
+    }
+    const gapMask = gaps.length ? `--gmask:linear-gradient(to right,${gaps.map((g) => `#000 ${g.from ? g.from * px : 0}px,rgba(0,0,0,.22) ${g.from * px}px ${g.to * px}px,#000 ${g.to * px}px`).join(',')})` : '';
+    const gapHtml = gaps.map((g) => `<i class="g-gap" style="left:${g.from * px}px;width:${(g.to - g.from) * px}px"></i>`).join('');
+    const tip = `${t.title} · ${pv.started ? `${tr('begonnen am {date}', { date: fmtDate(pv.started) })} · ` : ''}${fmtDate(pv.es)}${pv.dur > 1 ? ` – ${fmtDate(pv.ef)}` : ''} · ${trp(pv.dur, '{n} Tag', '{n} Tage')}${pv.buf && !t.done ? ` + ${trp(pv.buf, '{n} Tag Mindestpuffer', '{n} Tage Mindestpuffer')}` : ''}${t.done ? '' : ` · ${pv.critical ? tr('kritisch') : trp(pv.slack, '{n} Tag Puffer', '{n} Tage Puffer')}\n${critReason(pv)}`}`;
     return `<div class="g-row" data-grp="${r.grp}" data-row-task="${t.id}"><div class="g-label ${cls}" title="${esc(t.title)}">${t.done ? '✓ ' : ''}${esc(t.title)}</div><div class="g-track" style="width:${W}px">
       ${bufW > 0 ? `<span class="g-buf" style="left:${left + width}px;width:${bufW}px" title="${esc(trp(pv.buf, '{n} Tag Mindestpuffer', '{n} Tage Mindestpuffer'))}"></span>` : ''}
       ${slackW > 0 ? `<span class="g-slack" style="left:${left + width + bufW}px;width:${slackW}px" title="${esc(trp(pv.slack, '{n} Tag Puffer', '{n} Tage Puffer'))}"></span>` : ''}
-      <span class="g-bar ${cls} ${width < 72 ? 'narrow' : ''}" style="left:${left}px;width:${width}px" data-gid="${t.id}" ${t.done ? '' : `data-gtask="${t.id}" tabindex="0"`} title="${esc(tip)}">
-        <span class="g-text">${esc(t.title)}</span>${t.done ? '' : `<span class="g-handle" aria-hidden="true"></span><span class="g-dot in" data-glink="start" title="${esc(tr('Ziehen zu einer anderen Aufgabe = Vorgänger festlegen'))}"></span><span class="g-dot out" data-glink="end" title="${esc(tr('Ziehen zu einer anderen Aufgabe = Nachfolger festlegen'))}"></span>`}</span>
+      <span class="g-bar ${cls} ${width < 72 ? 'narrow' : ''} ${gaps.length ? 'gapped' : ''}" style="left:${left}px;width:${width}px;${gapMask}" data-gid="${t.id}" ${t.done ? '' : `data-gtask="${t.id}" tabindex="0"`} title="${esc(tip)}">
+        ${gapHtml}<span class="g-text">${esc(t.title)}</span>${t.done ? '' : `<span class="g-handle" aria-hidden="true"></span><span class="g-dot in" data-glink="start" title="${esc(tr('Ziehen zu einer anderen Aufgabe = Vorgänger festlegen'))}"></span><span class="g-dot out" data-glink="end" title="${esc(tr('Ziehen zu einer anderen Aufgabe = Nachfolger festlegen'))}"></span>`}</span>
     </div></div>`;
   });
 
@@ -9106,7 +9137,8 @@ function ganttChart(p, pl) {
             ${p.targetDate ? `<span class="g-target" style="left:${x(p.targetDate) + px}px" title="${esc(`${tr('Zieltermin')}: ${fmtDate(p.targetDate)}`)}"></span>` : ''}</div>
           <svg class="g-arrows" width="${W}" height="${H}" aria-hidden="true">
             <defs><marker id="g-head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="g-ah"/></marker>
-              <marker id="g-head-crit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="g-ah crit"/></marker></defs>
+              <marker id="g-head-crit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="g-ah crit"/></marker>
+              <marker id="g-head-del" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="g-ah del"/></marker></defs>
             ${arrows.join('')}</svg>
           ${bodyRows.join('')}
         </div>
@@ -9124,7 +9156,13 @@ function restoreGanttScroll(forceToday = false) {
     const key = `${el.dataset.gantt}|${el.dataset.px}`;
     const todayEl = el.querySelector('.g-today');
     if (!forceToday && ganttScroll.has(key)) el.scrollLeft = ganttScroll.get(key);
-    else if (todayEl) el.scrollLeft = Math.max(0, todayEl.offsetLeft - (el.dataset.gantt === 'roadmap' ? 14 : 3) * Number(el.dataset.px) - 40);
+    else if (todayEl) {
+      let to = todayEl.offsetLeft - (el.dataset.gantt === 'roadmap' ? 14 : 3) * Number(el.dataset.px) - 40;
+      // schon begonnene Aufgaben ab ihrem Start zeigen – solange „Heute“ noch im Bild bleibt
+      const started = [...el.querySelectorAll('.g-bar.started')].map((b) => b.offsetLeft);
+      if (started.length) to = Math.max(Math.min(to, Math.min(...started) - Number(el.dataset.px) - 20), todayEl.offsetLeft - el.clientWidth * 0.6);
+      el.scrollLeft = Math.max(0, to);
+    }
     el.addEventListener('scroll', () => ganttScroll.set(key, el.scrollLeft), { passive: true });
   });
 }
@@ -9185,12 +9223,26 @@ function linkTasks(predId, succId) {
   commit();
   toast(tr('🔗 „{b}“ startet nach „{a}“', { a: pred.title, b: succ.title }));
 }
-// Pfeil anklicken = Verknüpfung lösen
+// Pfeil anklicken = Verknüpfung lösen. Beim Darüberfahren: Pfeil rot/gestrichelt + Hinweis am Mauszeiger
+let gLinkTip = null;
+document.addEventListener('pointermove', (e) => {
+  const g = e.pointerType === 'mouse' && !gLink && !gDrag ? e.target.closest?.('.g-link[data-gdep]') : null;
+  if (!g) { if (gLinkTip) { gLinkTip.remove(); gLinkTip = null; } return; }
+  if (!gLinkTip) {
+    gLinkTip = document.createElement('div');
+    gLinkTip.className = 'g-linktip';
+    gLinkTip.textContent = tr('🗑 Klicken = Verknüpfung löschen');
+    document.body.append(gLinkTip);
+  }
+  gLinkTip.style.left = `${e.clientX + 16}px`;
+  gLinkTip.style.top = `${e.clientY + 14}px`;
+}, { passive: true });
 document.addEventListener('click', (e) => {
   const g = e.target.closest?.('.g-link[data-gdep]');
   if (!g) return;
   const [succId, predId] = g.dataset.gdep.split('|');
   const pred = data.tasks.find((x) => x.id === predId), succ = data.tasks.find((x) => x.id === succId);
+  gLinkTip?.remove(); gLinkTip = null;
   if (!pred || !succ || !confirm(tr('Verknüpfung lösen? „{b}“ wartet dann nicht mehr auf „{a}“.', { a: pred.title, b: succ.title }))) return;
   succ.dependsOn = (succ.dependsOn || []).filter((x) => x !== predId);
   commit();
@@ -9305,6 +9357,7 @@ function applyGanttChange(mode, id, days) {
     commit();
     return toast(tr('⏱ Dauer: {d}', { d: trp(t.duration, '{n} Tag', '{n} Tage') }));
   }
+  if (pv.started) { render(); return toast(tr('„{title}“ hat schon am {date} begonnen – der Start lässt sich nicht mehr verschieben. Ziehe am rechten Rand, um die Dauer zu ändern.', { title: t.title, date: fmtDate(pv.started) })); }
   // Verschieben setzt den frühesten Start – zurück auf das Mögliche entfernt ihn wieder
   const want = nextWorkday(toISO(addDays(parseISO(pv.es), days)));
   const keep = t.startAfter;

@@ -1336,7 +1336,7 @@ div.doc-chips { margin-top: 6px; }
 .g-hint { margin: 6px 0 0; }
 .badge.buf { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
 /* Raster: lichte Trennstriche je Tag (Tage), je Woche (Wochen), je Monat (Monate) */
-.g-bg { --g-line: color-mix(in srgb, var(--border) 55%, transparent); }
+.g-bg { --g-line: color-mix(in srgb, var(--text) 13%, transparent); }
 .g-bg.g-grid-day { background-image: linear-gradient(to right, var(--g-line) 1px, transparent 1px); background-size: var(--px) 100%; }
 .g-bg.g-grid-week { background-image: linear-gradient(to right, var(--g-line) 1px, transparent 1px); background-size: calc(var(--px) * 7) 100%; }
 .g-bg > .g-mline { width: 0; background: none; border-left: 1px solid var(--g-line); }
@@ -1354,7 +1354,13 @@ div.doc-chips { margin-top: 6px; }
 /* Pfeile: anklickbar (Verknüpfung lösen) über eine breite unsichtbare Linie */
 .g-arrow { stroke-linejoin: round; stroke-linecap: round; }
 .g-hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; cursor: pointer; }
-.g-link:hover .g-arrow { stroke: var(--text); opacity: 1; stroke-width: 2; }
+.g-link:hover .g-arrow { stroke: var(--bad); opacity: 1; stroke-width: 2; stroke-dasharray: 5 4; marker-end: url(#g-head-del); }
+.g-ah.del { fill: var(--bad); }
+.g-link .g-hit { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23dc2626' stroke='white' stroke-width='2'/%3E%3Cpath d='M8 8l8 8M16 8l-8 8' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") 12 12, pointer; }
+.g-linktip {
+  position: fixed; z-index: 1000; pointer-events: none; padding: 3px 8px; border-radius: 6px; font-size: .74rem; font-weight: 600;
+  background: var(--bad); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); white-space: nowrap;
+}
 .g-arrow.g-linking { stroke: var(--primary); stroke-width: 2; stroke-dasharray: 5 4; opacity: 1; }
 /* Verbindungspunkte an den Balkenenden */
 .g-dot {
@@ -1379,6 +1385,20 @@ div.doc-chips { margin-top: 6px; }
   .g-label { font-size: .76rem; padding: 0 6px; }
   .g-legend { display: none; }
 }
+/* Trennstrich in Akzentfarbe vor „Ohne Meilenstein“ */
+.g-group .g-label, .g-group .g-track { box-shadow: inset 0 2px 0 var(--primary); }
+.g-group .g-label { color: var(--primary); }
+/* Freie Tage (Wochenende/Feiertag) im Balken: blass + gestrichelt umrandet */
+.g-bar { --bc: var(--primary); }
+.g-bar.crit { --bc: var(--bad); }
+.g-bar.done { --bc: var(--border); }
+.g-bar.gapped { background: none; }
+.g-bar.gapped::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--bc); -webkit-mask-image: var(--gmask); mask-image: var(--gmask); }
+.g-gap { position: absolute; top: 0; bottom: 0; z-index: -1; border-top: 1.5px dashed var(--bc); border-bottom: 1.5px dashed var(--bc); }
+.g-bar.gapped:not(.narrow) .g-text { display: inline-block; max-width: 100%; vertical-align: top; margin-left: -2px; padding: 0 5px; border-radius: 4px; background: var(--bc); }
+/* Schon begonnen: linke Kante markiert den echten Start */
+.g-bar.started { box-shadow: inset 3px 0 0 color-mix(in srgb, #000 28%, var(--bc)), 0 1px 2px rgba(0, 0, 0, .18); }
+.g-bar.started.gapped::before { box-shadow: inset 3px 0 0 color-mix(in srgb, #000 28%, var(--bc)); }
 /* Kurze Balken: Name rechts neben dem Balken */
 .g-bar.narrow .g-text { position: absolute; left: calc(100% + 6px); top: 0; overflow: visible; color: var(--text); font-weight: 500; pointer-events: none; }
 .g-bar.narrow.done .g-text { color: var(--muted); }
