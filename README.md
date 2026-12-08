@@ -239,6 +239,17 @@ TRACKER_PASSWORD='dein-langes-passwort' docker compose up -d
 
 Der Tracker läuft dann auf Port 8080, die Daten liegen im Docker-Volume `tracker-data`. Für MariaDB statt SQLite gibt es in `docker-compose.yml` einen auskommentierten Abschnitt.
 
+### Variante C: Raspberry Pi
+
+Für einen Raspberry Pi (3B oder neuer) gibt es ein Installationsskript. Es richtet Apache, PHP, SQLite, die Erinnerungen, ein tägliches Backup und optional HTTPS ein:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/NotMe2210/project-tracker/main/raspberry-pi/install.sh
+sudo bash install.sh
+```
+
+Die ausführliche Anleitung mit Einrichtung der SD-Karte, HTTPS über Tailscale oder eine eigene Domain, Updates und Backups steht in [`raspberry-pi/README.md`](raspberry-pi/README.md).
+
 ### Tägliche Erinnerung (Mitteilungen)
 
 Eine Web-App kann sich nicht selbst zu einer festen Uhrzeit wecken. Deshalb verschickt der Server die Erinnerungen als Web-Push. Dafür braucht es nichts Zusätzliches außer der PHP-Erweiterung `openssl` (fast immer vorhanden) und einem **regelmäßigen Aufruf, zum Beispiel alle 5 Minuten**:

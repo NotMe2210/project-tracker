@@ -6,6 +6,7 @@ Options -Indexes
   Require all denied
 </FilesMatch>
 RedirectMatch 404 /\.git
+RedirectMatch 404 /raspberry-pi/
 
 # Daten-Ordner (SQLite) sperren
 RedirectMatch 404 /data/
