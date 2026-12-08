@@ -409,6 +409,13 @@ body { overflow-x: clip; }
 .form input[type=date]::-webkit-date-and-time-value { text-align: left; }
 dialog { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
 .form { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+/* Nur das Formular scrollt, nicht zusätzlich das Fenster drumherum (sonst zwei Scrollbalken, z. B. im Glas-Stil durch den 1-px-Rand) */
+dialog[open] { display: flex; flex-direction: column; }
+dialog > .form { flex: 0 1 auto; min-height: 0; }
+/* Große Fenster: Formulare mitwachsen lassen statt schmal in der Mitte */
+@media (min-width: 1100px) and (hover: hover) {
+  dialog:not(.wide) { width: min(clamp(520px, 44vw, 720px), calc(100vw - 48px)); }
+}
 
 /* Touch-Geräte: Aktionen immer sichtbar und groß genug zum Tippen */
 @media (hover: none) {
